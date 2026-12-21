@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inspeksi Panel Listrik TR</title>
+<meta name="claude:search" content="Dashboard inspeksi panel distribusi listrik tegangan rendah untuk tim teknik pabrik. Tim lapangan memilih bulan, membuka panel terjadwal, mencentang hasil checklist, lalu menyimpan. Progres per bulan dan per minggu terlihat di dashboard. Mirip aplikasi checklist inspeksi atau form maintenance.">
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#18212c;--mute:#5a6879;--line:#dce1e8;--acc:#0b63c4;--accink:#fff;--ok:#146c43;--okbg:#e0f3e8;--warn:#8a5200;--warnbg:#ffeccb;--bad:#a5251a;--badbg:#fbe1dd;--idle:#445165;--idlebg:#e8ecf1;--shadow:0 1px 2px rgba(20,30,45,.08)}
+@media (prefers-color-scheme:dark){:root{--bg:#10151b;--card:#19212b;--ink:#e8edf3;--mute:#9aa8b9;--line:#2b3644;--acc:#5aa2f0;--accink:#08121f;--ok:#6fd49b;--okbg:#163625;--warn:#f0b957;--warnbg:#3b2c0e;--bad:#ff9b8f;--badbg:#431c18;--idle:#b4c0cf;--idlebg:#25303d;--shadow:none}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:980px;margin:0 auto;padding:16px 14px 80px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<style>
+header.top{display:flex;gap:12px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+header.top h1{font-size:1.4rem;line-height:1.2;margin:0}
+header.top p{margin:2px 0 0;color:var(--mute);font-size:.9rem}
+.top-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.yr{display:flex;align-items:center;gap:8px;font-size:.9rem;color:var(--mute)}
+select,input[type=text],input[type=password],textarea{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+input[readonly]{background:var(--idlebg);color:var(--ink);cursor:not-allowed}
+.yr select{width:auto}
+.authbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:12px;box-shadow:var(--shadow)}
+.auth-info{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.9rem}
+.role-badge{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:3px 8px;border-radius:999px}
+.role-badge.admin{background:var(--badbg);color:var(--bad)}
+.role-badge.chief{background:var(--warnbg);color:var(--warn)}
+.role-badge.teknisi{background:var(--okbg);color:var(--ok)}
+.role-badge.guest{background:var(--idlebg);color:var(--idle)}
+.auth-acts{display:flex;gap:6px;flex-wrap:wrap}
+.sbtn{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:6px 11px;min-height:36px;cursor:pointer;font-size:.86rem;font-weight:600}
+.sbtn:hover{border-color:var(--acc)}
+.sbtn.pri{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.sbtn.bad{color:var(--bad)}
+.banner{border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:.92rem;background:var(--warnbg);color:var(--warn);border:1px solid transparent}
+.banner.bad{background:var(--badbg);color:var(--bad)}
+.banner[hidden]{display:none}
+</style>
+<header class="top">
+  <div>
+    <h1>Inspeksi Panel Listrik TR</h1>
+    <p>Bagian Teknik Farmasi · Sie WSE · Check list panel distribusi listrik tegangan rendah</p>
+  </div>
+  <div class="top-right">
+    <label class="yr">Tahun <select id="year" aria-label="Tahun inspeksi"></select></label>
+  </div>
+</header>
+
+<section class="authbar" aria-label="Status akun dan hak akses">
+  <div class="auth-info" id="authinfo"></div>
+  <div class="auth-acts" id="authacts"></div>
+</section>
+
+<div id="banner" class="banner" hidden></div>
+
+<style>
+.strip{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scroll-snap-type:x proximity}
+.mchip{flex:0 0 auto;min-width:84px;scroll-snap-align:start;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;cursor:pointer;box-shadow:var(--shadow)}
+.mchip b{display:block;font-size:.95rem}
+.mchip small{display:block;color:var(--mute);font-size:.78rem}
+.mchip .bar{height:5px;border-radius:3px;background:var(--idlebg);margin-top:6px;overflow:hidden}
+.mchip .bar i{display:block;height:100%;background:var(--ok)}
+.mchip[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+</style>
+<nav class="strip" id="strip" aria-label="Pilih bulan"></nav>
+
+<style>
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:var(--shadow)}
+.tile small{display:block;color:var(--mute);font-size:.8rem}
+.tile b{font-size:1.5rem;line-height:1.2}
+.prog{height:10px;border-radius:6px;background:var(--idlebg);overflow:hidden;margin:0 0 4px}
+.prog i{display:block;height:100%;background:var(--ok);transition:width .3s}
+.proglabel{font-size:.85rem;color:var(--mute);margin-bottom:12px}
+@media(max-width:560px){.tiles{grid-template-columns:repeat(2,1fr)}}
+</style>
+<section aria-label="Ringkasan bulan terpilih">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0">
+    <h2 id="mtitle" style="font-size:1.1rem;margin:0"></h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn" id="addpanelbtn" hidden style="min-height:42px;padding:8px 14px">+ Tambah panel</button>
+      <button type="button" class="btn" id="csvbtn" hidden style="min-height:42px;padding:8px 14px">Download CSV</button>
+      <button type="button" class="btn" id="pdfbtn" hidden style="min-height:42px;padding:8px 14px">Cetak PDF</button>
+    </div>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="prog"><i></i></div>
+  <div class="proglabel" id="proglabel"></div>
+</section>
+
+<style>
+.ctrl{display:grid;grid-template-columns:1fr 190px;gap:8px;margin-bottom:8px}
+.weeks{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.wchip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer;font-size:.92rem}
+.wchip[aria-pressed=true]{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+@media(max-width:560px){.ctrl{grid-template-columns:1fr}}
+</style>
+<div class="ctrl">
+  <input type="text" id="q" placeholder="Cari nama panel atau lokasi" aria-label="Cari nama panel atau lokasi" autocomplete="off">
+  <select id="status" aria-label="Filter status">
+    <option value="">Semua status</option>
+    <option value="belum">Belum diinspeksi</option>
+    <option value="menunggu">Menunggu chief</option>
+    <option value="selesai">Terkonfirmasi chief</option>
+    <option value="temuan">Ada temuan</option>
+  </select>
+</div>
+<div class="weeks" id="weeks" role="group" aria-label="Filter minggu"></div>
+
+<style>
+.wh{display:flex;justify-content:space-between;align-items:baseline;margin:16px 2px 6px;font-weight:600}
+.wh span{font-weight:400;color:var(--mute);font-size:.88rem}
+.row{display:flex;width:100%;gap:10px;align-items:center;justify-content:space-between;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer;min-height:56px;box-shadow:var(--shadow)}
+.row:hover{border-color:var(--acc)}
+.row .nm{font-weight:600;overflow-wrap:anywhere}
+.row .lc{color:var(--mute);font-size:.88rem;overflow-wrap:anywhere}
+.row .tag{display:inline-block;font-size:.72rem;background:var(--idlebg);color:var(--idle);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:middle;font-weight:500}
+.chip{flex:0 0 auto;font-size:.8rem;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.chip.belum{background:var(--idlebg);color:var(--idle)}
+.chip.menunggu{background:var(--warnbg);color:var(--warn)}
+.chip.selesai{background:var(--okbg);color:var(--ok)}
+.chip.temuan{background:var(--badbg);color:var(--bad)}
+.empty{padding:28px 8px;text-align:center;color:var(--mute)}
+</style>
+<main id="list" aria-live="polite"></main>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(10,15,22,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:var(--card);width:100%;max-width:580px;max-height:94vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 20px}
+@media(min-width:640px){.ov{align-items:center}.sheet{border-radius:18px}}
+.sheet h3{margin:0;font-size:1.15rem;overflow-wrap:anywhere}
+.sheet .sub{color:var(--mute);font-size:.9rem;margin:2px 0 12px;overflow-wrap:anywhere}
+.chk{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;cursor:pointer}
+.chk input{width:26px;height:26px;flex:0 0 auto;accent-color:var(--acc);margin:0}
+.chk.on{background:var(--okbg);border-color:transparent}
+.fld{margin:12px 0}
+.fld label{display:block;font-weight:600;margin-bottom:4px}
+.fld .hint{font-size:.85rem;margin-top:4px;color:var(--mute)}
+.fld .hint.ok{color:var(--ok)}
+.fld .hint.bad{color:var(--bad);font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:480px){.two{grid-template-columns:1fr}}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 16px;min-height:46px;cursor:pointer;font-weight:600}
+.btn.pri{background:var(--acc);color:var(--accink);border-color:var(--acc);flex:1 1 160px}
+.btn.okbtn{background:var(--ok);color:#fff;border-color:var(--ok)}
+.btn.del{color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.find{background:var(--badbg);color:var(--bad);border-radius:10px;padding:8px 12px;font-size:.9rem;margin:8px 0}
+.chiefbox{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;background:var(--bg)}
+.chiefbox.confirmed{background:var(--okbg);border-color:transparent}
+.chiefbox.pending{background:var(--warnbg);border-color:transparent}
+.cancel-form{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.cancel-log{margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:.82rem}
+.cancel-log-title{font-weight:700;margin-bottom:4px;color:var(--bad)}
+.cancel-log-item{padding:5px 0;border-top:1px solid var(--line)}
+.cancel-log-item:first-of-type{border-top:0;padding-top:2px}
+.last{font-size:.85rem;color:var(--mute);margin-bottom:8px}
+.err{color:var(--bad);font-size:.9rem;margin-top:8px}
+.uitem{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:8px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;z-index:30;font-size:.92rem}
+.toast[hidden]{display:none}
+</style>
+<div id="modal"></div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+// ===== Data panel (sumber: jadwal cleaning 12 bulan). Tambah panel baru di AKHIR grup bulannya agar ID tidak bergeser. "|c" = check list tiap 3 bln.
+const DATA=[
+["Januari","I","R.teknik",["P-Teknik"]],
+["Januari","I","Parkiran timur",["P-M3","P-AC3","P-P4"]],
+["Januari","I","R.utility (utara R.masak)",["P-AC4 panel off","P-III","P-tower","P-SD","P-jokey","P-diesel pump"]],
+["Januari","II","R.utility (selatan RPD)",["P-M2","P-AC2","P-L2"]],
+["Januari","II","Selatan RPD",["P-D2 panel off","P-D1 panel off","P-RPD"]],
+["Januari","II","Barat ruang strip kapsul",["P-PB"]],
+["Januari","II","Barat ruang cuci dan sortir",["P-AC1"]],
+["Januari","II","R.satpam",["xxxx"]],
+["Januari","III","Atas dak natpro",["P-EF","P-AC6","P-AC5"]],
+["Januari","III","R.panel (utara loker putri)",["P-M1","P-AC1","P-L1"]],
+["Januari","IV","R.verpak",["P-L3"]],
+["Januari","IV","R.ekstraksi",["P-Schrader"]],
+["Januari","IV","Koridor utara mix cream",["P-P2","P-P1"]],
+["Januari","IV","Koridor utara R.cuci",["P-P3"]],
+["Januari","IV","Ruang LVMDP",["LVMDP natpro","P-capasitor natpro|c"]],
+["Februari","I","GBJ FM II tembok selatan",["CP C7"]],
+["Februari","I","GBJ FM II tembok utara",["LP C1"]],
+["Februari","I","Utility area tembok selatan",["P-AMF+ATS20KV","P-Genzet","PPC1","P Pompa 2","PST AC2","CP A2","PH S2","CP G20"]],
+["Februari","II","R.Boiler",["P boiler selatan","P boiler tengah","P boiler utara"]],
+["Februari","II","Purified water treatment selatan",["xxxx"]],
+["Februari","II","Purified water treatment tengah",["xxxx"]],
+["Februari","II","Purified water treatment utara",["xxxx"]],
+["Februari","II","R.kompresor",["CP D8"]],
+["Februari","III","Utility area tembok utara",["PP C2","CP B4","PST AC 3","Panel pompa chiller","CP G19","P Timur"]],
+["Maret","I","Koridor barat GBJ FM II",["LP C3"]],
+["Maret","I","Koridor timur sachet",["LP B4","PH U1","P POWDER"]],
+["Maret","I","Koridor selatan Prod.salep",["LP B5","PP B1","LP B6","PP B2"]],
+["Maret","I","Koridor barat konter minum barat",["LP B7"]],
+["Maret","I","Koridor timur R.Adm IPC",["LP G10"]],
+["Maret","II","Koridor timur GBB",["LP B9","PP B3"]],
+["Maret","II","Dalam R.Panel utara R.SPV kosmetik",["CP B5"]],
+["Maret","II","Koridor timur gudang botol",["LP A4","PP A2","LP A2","LP A3","PP A1","LP A1"]],
+["Maret","III","Atas R.Foto copy lt 2",["LP CD"]],
+["Maret","III","Tangga dekat R.pembelian lt 1",["LP GI"]],
+["Maret","III","Tangga dekat R.pembelian lt 2",["LP GII"]],
+["Maret","III","Barat ruang server",["P SERVER"]],
+["Maret","III","Koridor barat R.Marketing riset",["xxxx"]],
+["Maret","III","Barat marketing riset (balik tembok lt 2)",["xxxx"]],
+["April","I","Dinding utara luar gedung FM II",["CP G16","CP B2","PP C3"]],
+["April","I","Dalam R.AC utara timur",["P TIMER AC","CPG 17"]],
+["April","I","R.AC utara barat",["P D1","P D2"]],
+["April","II","Dinding utara luar gedung FM II",["PST AC4","CP B3","P PSD 2"]],
+["April","II","R.panel selatan",["PST AC 1"]],
+["April","II","R.Panel C",["PANEL C","SMDP C"]],
+["April","III","R.panel selatan",["CP A3","CP A1","PH S1 panel off","SMDP A"]],
+["April","III","Depan R.panel B",["LP G2"]],
+["April","IV","R.Panel B",["SMDP B1","SMDP B2"]],
+["Mei","I","R. LVM barat",["LPA","LVMDP BARAT","P CAPASITOR UTARA|c"]],
+["Mei","I","R. PEMBELIAN",["P P1"]],
+["Mei","I","R. pompa",["P LEVEL CONTROL","P P1E","P POMPA HIDRANT"]],
+["Mei","I","Barat kolam ikan",["P KOLAM"]],
+["Mei","II","Timur kantin",["P PSD1","LP WD"]],
+["Mei","II","Depan R. Pompa ido",["P POMPA IDO"]],
+["Mei","II","Timur ruang tunggu",["LP WC"]],
+["Mei","II","Parkir",["LP WB"]],
+["Mei","II","Work shop",["PP W1","LP WA"]],
+["Mei","III","Data center",["PDU A","PDU B","MSB A","MSB B","UTL"]],
+["Juni","I","Gedung selatan gedung FM I",["PAC T1","PAC T2"]],
+["Juni","I","R.mekanikal",["CP AC2"]],
+["Juni","I","Dinding selatan gedung FM I",["PPAC T1"]],
+["Juni","I","Utara R.boiler",["LP EH"]],
+["Juni","I","R. boiler",["PP BOILER","PP COMPRESOR"]],
+["Juni","I","R. boiler (dinding barat)",["xxxx panel off","xxxx panel off"]],
+["Juni","I","R. kompresor (dinding utara)",["PP ACE 8 panel off"]],
+["Juni","II","Dak ex kx3",["PP AHU 1","P DUST COLLECTOR","P INVERTER CHILLER"]],
+["Juni","III","Dak ex kx3",["SDP UTILITAS/ FM \\ 1 \\ A","PP UTILITAS/ FM \\ 1 \\ B","PP AHU 2","P C steam DEHU"]],
+["Juli","I","Barat pengolahan limbah",["P LIMBAH"]],
+["Juli","I","Utara pengolahan limbah",["CP AE","PP HVAC SC"]],
+["Juli","I","R.catwork",["P GUDANG DINGIN"]],
+["Juli","I","Incinerator",["INCINERATOR"]],
+["Juli","I","R.Rajang",["P RAJANG"]],
+["Juli","I","POS 4",["EP G (panel alarm)"]],
+["Juli","II","Utara gudang emballage",["CP AC VIII"]],
+["Juli","II","Utara gudang roll",["G1 TRAD"]],
+["Juli","II","R.AHU zone 3 & 4 parline",["PP AHU ZONE 3 & 4"]],
+["Juli","II","R.AHU zone 1 & 2 parline",["PP AHU ZONE 1 & 2"]],
+["Juli","II","Loading dock",["SDP FM/I/D","SDP FM/I/E"]],
+["Juli","III","Depan ruang ex FCU utara",["XXXX"]],
+["Juli","III","Ruang ex FCU utara",["PP ACE 3","LP G9"]],
+["Juli","III","Belakang R.RPD (utara)",["PP ACE 8","PP ACE 6"]],
+["Juli","III","Belakang pos satam",["PP ACE 7"]],
+["Juli","III","Dinding barat gedung FM I",["X5"]],
+["Agustus","I","Koridor selatan",["LP OD","PP OG","LP EC"]],
+["Agustus","I","R. purified water treatment",["PPO S1","PP E6","PPO/50-1","POMPA"]],
+["Agustus","I","Koridor selatan (selatan GBJ)",["LP OA"]],
+["Agustus","I","Koridor tengah (timur GBJ)",["LP OB"]],
+["Agustus","I","Koridor tengah (timur vd tablet)",["LP OD","LP OE","PP 05"]],
+["Agustus","II","Koridor Timur (depan soft cap)",["LP SC","PP SC"]],
+["Agustus","III","Koridor utara (utara GBJ)",["LP EB","LP OC","PP E7"]],
+["Agustus","III","Koridor utara",["LP EE"]],
+["Agustus","III","Koridor utara (depan R. Lipat)",["SDP EB","LP OF","PP 06","SDP B","LP LT1A"]],
+["Agustus","III","Koridor utara (depan parline)",["LP LT1B"]],
+["September","I","Koridor ex efervescent",["LP GA","PP G1 TRAD","PP G1","X1","PP G11","PP GB","X2","PP G1 V","X3","PP GV"]],
+["September","II","R. panel LVM timur",["LVM TIMUR OFF"]],
+["September","II","R. GBB",["P GBB","LP GC"]],
+["Oktober","I","Tehnical area utara (tablet line)",["SDP 1A","SDP 1B"]],
+["Oktober","II","R. ex SMDP O/OE",["SMDP FM / 1 / B","SMDP FM / 1 / C"]],
+["Oktober","III","Tehnical area selatan (effervecent)",["PP AHU zone 3","SDP 2"]],
+["Oktober","III","Koridor ke proses food 3",["LP 7","P dust collector"]],
+["Oktober","III","Koridor proses food 3",["LP 4","LP 5"]],
+["Oktober","IV","Koridor proses tablet line FM 2",["SDP 5","LP 3","LP 2","SDP 4","LP 1"]],
+["November","I","Koridor lt 2",["PP QC","LP LT2A","LP LT2B"]],
+["November","I","R. AHU zone 5 lt 2",["PP AHU ZONE 5","PP AC LT2"]],
+["November","I","R. panel lt 2",["PP LT2","PANEL AZO","PANEL GLATT"]],
+["November","II","R. panel lift 3 (atas plafon lt 2)",["PP LIFT 3"]],
+["November","II","Tehnical area parline lt 3",["PP LT3","PANEL HSM2","PANEL HSM1"]],
+["November","II","Koridor lt 4",["PP LT4"]],
+["November","II","Koridor lt 5",["PP LT 5"]],
+["November","III","R. AHU zone 7 lt 3",["PP AHU ZONE 7"]],
+["November","III","R. AHU zone 8 lt 4",["PP AHU ZONE 8"]],
+["November","III","R. AHU zone 9 lt 5",["PP AHU ZONE 9"]],
+["November","III","Dak parline",["P CHILLER"]],
+["November","III","Dak parline (R. Mesin lift 1 & 2)",["PP UTIITAS LT ATAP","PP LIFT 3"]],
+["November","IV","Ruang SMDP FM / I / A",["PANEL DUST COLLECTOR","SMDP FM / I / A","MCC","PP AC LT 2","MCC A 21"]],
+["Desember","I","R.panel proses tetes mata",["MDP TM","PP T1","LP TA","PP BF","SDP TM 5","XXXX"]],
+["Desember","II","R. panel LVM tengah",["BOX HANGER","LVMDP FM / I / A","P CAPASITOR|c"]],
+["Desember","III","R. panel LVM tengah",["MVDP FM / I / A"]],
+["Desember","III","R.LVM barat",["MVDP FM / II / A"]],
+["Tanpa jadwal","","R. LVM barat",["P CAPASITOR SELATAN|c"]],
+["Tanpa jadwal","","Gedung A - Ruang ganti pos 1",["PP AC7"]],
+["Tanpa jadwal","","Gedung A - Ruang utility lt2 kx9. utara pintu",["PP HVAC Kx9"]],
+["Tanpa jadwal","","Gedung A - Dak lt 3 Kx9",["PP Chiller Kx9"]]
+];
+</script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDHSPQnqi71vRQuHRZTl9A6ORYrnDWLnT0",
+  authDomain: "inspeksi-panel-tr.firebaseapp.com",
+  projectId: "inspeksi-panel-tr",
+  storageBucket: "inspeksi-panel-tr.firebasestorage.app",
+  messagingSenderId: "437210625387",
+  appId: "1:437210625387:web:3b7bfbdd8853fa0f1b482e"
+};
+
+const app = initializeApp(firebaseConfig);
+const fsDb = getFirestore(app);
+
+// Adapter agar pemanggilan db.doc(...).set/get/delete dan db.collection(...).onSnapshot tetap bekerja mulus
+window.__FIREBASE_DB__ = {
+  doc(path) {
+    const parts = String(path).split("/").filter(Boolean);
+    const ref = doc(fsDb, parts[0], ...parts.slice(1));
+    return {
+      async get() {
+        const snap = await getDoc(ref);
+        return { exists: snap.exists(), data: function () { return snap.data(); } };
+      },
+      async set(data, opts) {
+        await setDoc(ref, data, opts || {});
+      },
+      async delete() {
+        await deleteDoc(ref);
+      }
+    };
+  },
+  collection(colName) {
+    const colRef = collection(fsDb, colName);
+    return {
+      onSnapshot(onNext, onErr) {
+        return onSnapshot(colRef, function (snap) {
+          onNext({
+            docs: snap.docs.map(function (d) {
+              return { id: d.id, data: function () { return d.data(); } };
+            })
+          });
+        }, onErr);
+      }
+    };
+  }
+};
+if (typeof window.__START_APP__ === "function") {
+  window.__START_APP__();
+}
+</script>
+
+<script>
+(function(){
+"use strict";
+const MONTHS=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const NJ="Tanpa jadwal";
+const M3={Januari:"jan",Februari:"feb",Maret:"mar",April:"apr",Mei:"mei",Juni:"jun",Juli:"jul",Agustus:"agu",September:"sep",Oktober:"okt",November:"nov",Desember:"des"};
+const WEEKS=["I","II","III","IV","V"];
+const ITEMS=[["kondisi","Kondisi panel dan ruangan bersih dan terkunci"],["lampu","Lampu indikator menyala"],["alat","Alat ukur bekerja normal"],["breaker","Breaker / relay / kontaktor / bus bar join kencang dan tidak gosong"]];
+const ROLES=["admin","chief","teknisi"];
+const ROLE_LABEL={admin:"Admin",chief:"Chief",teknisi:"Teknisi"};
+const LS_USERS="inspeksi-users-v1";
+const LS_SESSION="inspeksi-session-v1";
+const LS_PANEL_CFG="inspeksi-panel-cfg-v1";
+const LS_RECS="inspeksi-recs-v1";
+const MIN_CANCEL_REASON=10;
+
+// ----- helpers
+function el(tag,attrs){
+  const e=document.createElement(tag);
+  for(const k in (attrs||{})){const v=attrs[k];
+    if(k==="class")e.className=v;
+    else if(k.slice(0,2)==="on")e.addEventListener(k.slice(2),v);
+    else if(v===true)e.setAttribute(k,"");
+    else if(v!==false&&v!=null)e.setAttribute(k,v);}
+  for(let i=2;i<arguments.length;i++){[].concat(arguments[i]).forEach(function(c){
+    if(c==null||c===false)return;e.append(c.nodeType?c:document.createTextNode(String(c)));});}
+  return e;
+}
+const $=function(id){return document.getElementById(id)};
+function toast(t){const n=$("toast");n.textContent=t;n.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(function(){n.hidden=true},2600)}
+function fmtTime(iso){try{return new Date(iso).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"})}catch(e){return ""}}
+function resolvePersonName(name,username,role){
+  const n=(name||"").trim();
+  const low=n.toLowerCase();
+  if(!n||low==="chief wse"||low==="petugas teknisi"||low==="administrator"){
+    return (username||"").trim()||(role?ROLE_LABEL[role]:"-");
+  }
+  return n;
+}
+function fmtPerson(name,nik,username,role){
+  const n=resolvePersonName(name,username,role);
+  const k=(nik||"").trim();
+  return k?n+" ("+k+")":n;
+}
+function num(v){if(v==null)return null;const s=String(v).trim().replace(",",".");if(s==="")return null;const n=Number(s);return isFinite(n)?n:null}
+function lsGet(k,fb){try{const raw=localStorage.getItem(k);return raw?JSON.parse(raw):fb}catch(e){return fb}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function getCancelLogs(r){return (r&&Array.isArray(r.cancelLogs))?r.cancelLogs:[]}
+function fmtCancelLogs(r){
+  const logs=getCancelLogs(r);
+  if(!logs.length)return"";
+  return logs.map(function(l,idx){
+    const roleTxt=l.role?ROLE_LABEL[l.role]||l.role:"Chief";
+    return (idx+1)+". ["+fmtTime(l.at)+"] "+fmtPerson(l.by,l.nik,l.user,l.role)+" ("+roleTxt+"): "+l.reason;
+  }).join(" | ");
+}
+
+async function hashPass(pw){
+  const txt=String(pw||"");
+  if(window.crypto&&crypto.subtle&&crypto.subtle.digest){
+    const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("tr-panel::"+txt));
+    return Array.from(new Uint8Array(buf)).map(function(b){return b.toString(16).padStart(2,"0")}).join("");
+  }
+  let h=2166136261;
+  for(let i=0;i<txt.length;i++){h^=txt.charCodeAt(i);h=Math.imul(h,16777619)}
+  return "fb_"+(h>>>0).toString(16);
+}
+
+let users=[];
+let hasRemoteCfg=false;
+async function ensureUsers(){
+  if(hasRemoteCfg)return;
+  const stored=lsGet(LS_USERS,null);
+  if(Array.isArray(stored)&&stored.length){
+    let changed=false;
+    stored.forEach(function(u,idx){
+      if(!u.nik){
+        u.nik=u.role==="admin"?"0001":u.role==="chief"?"0002":"000"+(idx+1);
+        changed=true;
+      }
+    });
+    users=stored;
+    if(changed)lsSet(LS_USERS,users);
+    if(session&&session.userId){
+      const me=users.find(function(x){return x.id===session.userId});
+      if(me){
+        session.username=me.username;
+        session.name=me.name||me.username;
+        session.nik=me.nik||"";
+        session.role=me.role;
+        lsSet(LS_SESSION,session);
+      }
+    }
+    return;
+  }
+  const a=await hashPass("admin123");
+  const c=await hashPass("chief123");
+  const t=await hashPass("teknisi123");
+  users=[
+    {id:"u-admin",username:"admin",name:"Admin WSE",nik:"0001",role:"admin",passHash:a},
+    {id:"u-chief",username:"chief",name:"Budi Santoso",nik:"0002",role:"chief",passHash:c},
+    {id:"u-teknisi",username:"teknisi",name:"Rizky Pratama",nik:"0003",role:"teknisi",passHash:t}
+  ];
+  lsSet(LS_USERS,users);
+  syncConfigRemote();
+}
+
+let session=lsGet(LS_SESSION,null);
+function currentRole(){return session&&ROLES.indexOf(session.role)>=0?session.role:null}
+function isAdmin(){return currentRole()==="admin"}
+function isChief(){return currentRole()==="chief"||isAdmin()}
+function canFillChecklist(){return currentRole()==="teknisi"||isChief()}
+
+let panelCfg=lsGet(LS_PANEL_CFG,{added:[],deleted:[]});
+let panels=[];
+function rebuildPanels(){
+  const list=[];const cnt={};const delSet=new Set(panelCfg.deleted||[]);
+  DATA.forEach(function(g){g[3].forEach(function(raw){
+    const c3=raw.slice(-2)==="|c";const nama=c3?raw.slice(0,-2):raw;
+    const k=M3[g[0]]||"tj";cnt[k]=(cnt[k]||0)+1;
+    const id=k+"-"+String(cnt[k]).padStart(3,"0");
+    if(!delSet.has(id)){
+      list.push({id:id,nama:nama,lokasi:g[2],bulan:g[0],minggu:g[1],c3:c3,custom:false});
+    }
+  });});
+  (panelCfg.added||[]).forEach(function(ap){
+    if(ap&&ap.id&&!delSet.has(ap.id)){
+      list.push({id:ap.id,nama:ap.nama,lokasi:ap.lokasi,bulan:ap.bulan,minggu:ap.minggu||"",c3:!!ap.c3,custom:true});
+    }
+  });
+  panels=list;
+}
+rebuildPanels();
+
+const isDC=function(p){return /data center/i.test(p.lokasi)};
+const gLimit=function(p){return isDC(p)?2:5};
+const T_LIMIT=60;
+
+// ----- state
+const now=new Date();
+let year=now.getFullYear(),month=MONTHS[now.getMonth()],week="",status="",q="";
+let db=null,loaded=false,canWrite=true,started=false;
+const recs=new Map();
+
+function loadLocalRecs(){
+  const saved=lsGet(LS_RECS,{});
+  Object.keys(saved).forEach(function(k){if(saved[k])recs.set(k,saved[k])});
+}
+function saveLocalRec(key,obj){
+  const saved=lsGet(LS_RECS,{});
+  if(obj==null)delete saved[key]; else saved[key]=obj;
+  lsSet(LS_RECS,saved);
+}
+
+function rec(p){return recs.get(year+"_"+p.id)}
+function findings(p,r){
+  const f=[];
+  ITEMS.forEach(function(it){if(!r[it[0]])f.push(it[1]+": belum OK")});
+  if(r.grounding!=null&&r.grounding>gLimit(p))f.push("Grounding "+r.grounding+" ohm melebihi "+gLimit(p)+" ohm");
+  if(r.thermo!=null&&r.thermo>=T_LIMIT)f.push("Thermograph "+r.thermo+"ºC, batas kurang dari "+T_LIMIT+"ºC");
+  return f;
+}
+function isConfirmed(r){return !!(r&&r.chiefConfirmed)}
+function statusOf(p){
+  const r=rec(p);
+  if(!r)return"belum";
+  if(findings(p,r).length)return"temuan";
+  return isConfirmed(r)?"selesai":"menunggu";
+}
+function stats(list){
+  let done=0,temuan=0,menunggu=0;
+  list.forEach(function(p){
+    const s=statusOf(p);
+    if(s!=="belum")done++;
+    if(s==="temuan")temuan++;
+    if(s==="menunggu")menunggu++;
+  });
+  return{n:list.length,done:done,temuan:temuan,menunggu:menunggu,belum:list.length-done}
+}
+const STATUS_LABEL={
+  belum:"Belum",
+  menunggu:"Menunggu chief",
+  selesai:"✓ Terkonfirmasi",
+  temuan:"! Ada temuan"
+};
+
+// ----- render auth & controls
+function renderAuth(){
+  const info=$("authinfo"),acts=$("authacts");
+  info.textContent="";acts.textContent="";
+  const r=currentRole();
+  if(!r){
+    info.append(
+      el("span",{class:"role-badge guest"},"Belum masuk"),
+      el("span",{style:"color:var(--mute)"},"Masuk sebagai Admin, Chief, atau Teknisi sesuai hak akses.")
+    );
+    acts.append(el("button",{class:"sbtn pri",type:"button",onclick:openLoginModal},"Masuk akun"));
+  }else{
+    const nikTxt=session.nik?" · NIK "+session.nik:"";
+    info.append(
+      el("span",{class:"role-badge "+r},ROLE_LABEL[r]),
+      el("strong",null,session.name||session.username),
+      el("span",{style:"color:var(--mute)"},"(@"+session.username+nikTxt+")")
+    );
+    if(isAdmin()){
+      acts.append(el("button",{class:"sbtn",type:"button",onclick:openUsersModal},"Kelola akun"));
+      acts.append(el("button",{class:"sbtn",type:"button",onclick:function(){openAddPanelModal()}},"+ Panel"));
+    }
+    acts.append(el("button",{class:"sbtn",type:"button",onclick:openLoginModal},"Ganti akun"));
+    acts.append(el("button",{class:"sbtn bad",type:"button",onclick:logout},"Keluar"));
+  }
+  const adm=isAdmin();
+  $("addpanelbtn").hidden=!adm;
+  $("csvbtn").hidden=!adm;
+  $("pdfbtn").hidden=!adm;
+}
+function logout(){
+  session=null;
+  try{localStorage.removeItem(LS_SESSION)}catch(e){}
+  renderAuth();render();toast("Anda telah keluar");
+}
+
+function renderStrip(){
+  const s=$("strip");s.textContent="";
+  MONTHS.concat([NJ]).forEach(function(m){
+    const list=panels.filter(function(p){return p.bulan===m});
+    if(!list.length)return;
+    const st=stats(list);const pct=st.n?Math.round(st.done/st.n*100):0;
+    const b=el("button",{class:"mchip",type:"button","aria-pressed":String(m===month),onclick:function(){month=m;week="";render()}},
+      el("b",null,m===NJ?NJ:m.slice(0,3)),
+      el("small",null,m===NJ?st.n+" panel":st.done+"/"+st.n+" panel"),
+      m===NJ?null:el("div",{class:"bar"},el("i",{style:"width:"+pct+"%"})));
+    b.setAttribute("aria-label",m+", "+st.done+" dari "+st.n+" panel sudah diinspeksi");
+    s.append(b);
+  });
+}
+function renderSummary(){
+  const list=panels.filter(function(p){return p.bulan===month});
+  const st=stats(list);const pct=st.n?Math.round(st.done/st.n*100):0;
+  $("mtitle").textContent=(month===NJ?"Panel di luar jadwal cleaning":"Jadwal "+month+" "+year);
+  $("csvbtn").textContent="Download CSV ("+month+")";
+  $("pdfbtn").textContent="Cetak PDF ("+month+")";
+  const t=$("tiles");t.textContent="";
+  [["Total panel",st.n],["Sudah diinspeksi",st.done],["Menunggu chief",st.menunggu],["Ada temuan",st.temuan]].forEach(function(x){
+    t.append(el("div",{class:"tile"},el("small",null,x[0]),el("b",null,x[1])));});
+  const pr=$("prog");pr.firstElementChild.style.width=pct+"%";pr.setAttribute("aria-valuenow",pct);
+  $("proglabel").textContent=pct+"% sudah diinspeksi ("+st.belum+" belum)"+(loaded?"":" · memuat...");
+}
+function renderWeeks(){
+  const w=$("weeks");w.textContent="";
+  const list=panels.filter(function(p){return p.bulan===month});
+  const present=WEEKS.filter(function(x){return list.some(function(p){return p.minggu===x})});
+  if(present.length<1)return;
+  const mk=function(label,val,sub){w.append(el("button",{class:"wchip",type:"button","aria-pressed":String(week===val),onclick:function(){week=val;render()}},label+(sub?" ("+sub+")":"")))};
+  mk("Semua minggu","");
+  present.forEach(function(x){const l=list.filter(function(p){return p.minggu===x});const st=stats(l);mk("Minggu "+x,x,st.done+"/"+st.n)});
+}
+function renderList(){
+  const L=$("list");L.textContent="";
+  const ql=q.trim().toLowerCase();
+  const list=panels.filter(function(p){
+    if(p.bulan!==month)return false;
+    if(week&&p.minggu!==week)return false;
+    if(status&&statusOf(p)!==status)return false;
+    if(ql&&(p.nama+" "+p.lokasi).toLowerCase().indexOf(ql)<0)return false;
+    return true;});
+  if(!list.length){L.append(el("div",{class:"empty"},"Tidak ada panel yang cocok dengan filter ini."));return}
+  const groups=month===NJ?[""]:WEEKS;
+  groups.forEach(function(wk){
+    const g=list.filter(function(p){return p.minggu===wk});
+    if(!g.length)return;
+    const st=stats(g);
+    L.append(el("div",{class:"wh"},wk?"Minggu "+wk:"Panel tanpa jadwal",el("span",null,st.done+" dari "+st.n+" sudah diinspeksi")));
+    g.forEach(function(p){
+      const s=statusOf(p);const r=rec(p);
+      const confText=(r&&isConfirmed(r))?" · Konf: "+fmtPerson(r.chiefBy,r.chiefNik):"";
+      const cancelCnt=getCancelLogs(r).length;
+      L.append(el("button",{class:"row",type:"button",onclick:function(){openModal(p)}},
+        el("div",null,
+          el("div",{class:"nm"},
+            p.nama,
+            p.c3?el("span",{class:"tag"},"Check list tiap 3 bln"):null,
+            cancelCnt?el("span",{class:"tag",style:"background:var(--badbg);color:var(--bad)"},"Riwayat batal: "+cancelCnt):null
+          ),
+          el("div",{class:"lc"},p.lokasi+(r?" · "+fmtTime(r.waktu):""),confText)),
+        el("span",{class:"chip "+s},STATUS_LABEL[s])));
+    });
+  });
+}
+function render(){renderAuth();renderStrip();renderSummary();renderWeeks();renderList()}
+
+function downloadBlob(blob,filename){
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download=filename;a.style.display="none";
+  document.body.appendChild(a);a.click();
+  setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(url)},1500);
+}
+
+function csvCell(v){
+  const s=String(v==null?"":v).replace(/\r?\n/g," ");
+  return '"'+s.replace(/"/g,'""')+'"';
+}
+async function downloadCsv(){
+  if(!isAdmin()){toast("Hanya Admin yang dapat mengunduh laporan CSV.");return}
+  const list=panels.filter(function(p){return p.bulan===month}).sort(function(a,b){return WEEKS.indexOf(a.minggu)-WEEKS.indexOf(b.minggu)});
+  const headerMain=[
+    "No","Tahun","Bulan","Minggu","ID Panel","Nama Panel","Lokasi","Jadwal 3 Bln",
+    "Kondisi Bersih & Terkunci","Lampu Indikator","Alat Ukur","Breaker/Kontaktor/Bus Bar",
+    "Grounding (ohm)","Thermograph (C)","Status","Temuan"
+  ];
+  const headerDetail=[
+    "No","ID Panel","Nama Panel",
+    "Nama Personil Checklist","Jabatan Petugas","NIK Petugas","Waktu Inspeksi",
+    "Konfirmasi Chief","Nama Personil Konfirmasi","Jabatan Konfirmasi","NIK Chief","Waktu Konfirmasi",
+    "Catatan","Riwayat Pembatalan Konfirmasi"
+  ];
+  const ok=function(r,k){return r?(r[k]?"OK":"Tidak"):"-"};
+  const rowsMain=list.map(function(p,i){
+    const r=rec(p);const s=statusOf(p);
+    const stLabel=s==="belum"?"Belum":s==="temuan"?"Temuan":isConfirmed(r)?"Terkonfirmasi Chief":"Menunggu Chief";
+    const fText=r?findings(p,r).join("; "):"";
+    return[
+      i+1,year,p.bulan,p.minggu||"-",p.id,p.nama,p.lokasi,p.c3?"Ya":"Tidak",
+      ok(r,"kondisi"),ok(r,"lampu"),ok(r,"alat"),ok(r,"breaker"),
+      r&&r.grounding!=null?r.grounding:"",r&&r.thermo!=null?r.thermo:"",
+      stLabel,fText
+    ];
+  });
+  const rowsDetail=list.map(function(p,i){
+    const r=rec(p);
+    return[
+      i+1,p.id,p.nama,
+      r?resolvePersonName(r.petugas,r.petugasUser,"teknisi"):"",r?(r.petugasRole?ROLE_LABEL[r.petugasRole]||r.petugasRole:"Teknisi"):"",r?(r.nik||""):"",
+      r?fmtTime(r.waktu):"",isConfirmed(r)?"Ya":"Belum",
+      r&&r.chiefBy?resolvePersonName(r.chiefBy,r.chiefUser,"chief"):"",r&&isConfirmed(r)?(r.chiefRole?ROLE_LABEL[r.chiefRole]||r.chiefRole:"Chief"):"",r&&r.chiefNik?r.chiefNik:"",
+      r&&r.chiefAt?fmtTime(r.chiefAt):"",r&&r.catatan?r.catatan:"",
+      r?fmtCancelLogs(r):""
+    ];
+  });
+  const titleRows=[
+    ["CHECK LIST PANEL LISTRIK"],
+    ["PERIODE : GENERIK, SESUAI STANDAR WAKTU"],
+    [""]
+  ];
+  const csvRows=[]
+    .concat(titleRows,[headerMain],rowsMain)
+    .concat([[""],["DETAIL PERSONIL, KONFIRMASI, CATATAN & RIWAYAT PEMBATALAN"],headerDetail],rowsDetail);
+  const lines=csvRows.map(function(row){return row.map(csvCell).join(",")}).join("\r\n");
+  const blob=new Blob(["\uFEFF"+lines],{type:"text/csv;charset=utf-8;"});
+  const filename="Checklist Panel TR "+(month===NJ?"Tanpa jadwal":month+" "+year)+".csv";
+  if(dl&&typeof dl.save==="function"){
+    try{await dl.save({filename:filename,data:blob});toast("CSV siap diunduh");return}catch(e){if(e&&e.code==="declined")return}
+  }
+  downloadBlob(blob,filename);
+  toast("CSV bulan "+month+" diunduh");
+}
+
+let dl=null;const libs={};
+function loadScript(src){
+  if(libs[src])return libs[src];
+  libs[src]=new Promise(function(res,rej){const s=document.createElement("script");s.src=src;s.onload=res;s.onerror=function(){delete libs[src];rej(new Error("gagal memuat "+src))};document.head.append(s)});
+  return libs[src];
+}
+function analisa(list){
+  const out=[];const n=list.length;
+  const ins=list.filter(function(p){return rec(p)});const done=ins.length;
+  const belum=list.filter(function(p){return !rec(p)});
+  const confCnt=ins.filter(function(p){return isConfirmed(rec(p))}).length;
+  const pct=n?Math.round(done/n*100):0;
+  out.push("Cakupan: dari "+n+" panel pada jadwal "+month+" "+year+", "+done+" panel ("+pct+"%) sudah diinspeksi, "+confCnt+" terkonfirmasi chief, dan "+belum.length+" panel belum.");
+  if(belum.length&&month!==NJ){
+    const per={};belum.forEach(function(p){per[p.minggu]=(per[p.minggu]||0)+1});
+    const parts=Object.keys(per).sort(function(a,b){return WEEKS.indexOf(a)-WEEKS.indexOf(b)}).map(function(w){return"minggu "+w+" ("+per[w]+")"});
+    out.push("Panel yang belum diinspeksi tersebar di: "+parts.join(", ")+".");
+  }
+  if(!done){out.push("Belum ada hasil inspeksi yang tersimpan untuk periode ini, sehingga belum ada hasil yang dapat dianalisa.");return out}
+  const temu=ins.filter(function(p){return findings(p,rec(p)).length});
+  const sesuai=done-temu.length;
+  out.push("Hasil: "+sesuai+" panel sesuai standar ("+Math.round(sesuai/done*100)+"% dari yang diinspeksi) dan "+temu.length+" panel memiliki temuan.");
+  const ic=ITEMS.map(function(it){return{t:it[1],c:ins.filter(function(p){return !rec(p)[it[0]]}).length}}).filter(function(x){return x.c>0});
+  const gx=ins.filter(function(p){const r=rec(p);return r.grounding!=null&&r.grounding>gLimit(p)});
+  const tx=ins.filter(function(p){const r=rec(p);return r.thermo!=null&&r.thermo>=T_LIMIT});
+  if(!ic.length&&!gx.length&&!tx.length)out.push("Tidak ada item checklist yang belum OK dan tidak ada nilai ukur yang melewati batas.");
+  else{
+    const bits=ic.map(function(x){return x.t.toLowerCase()+": "+x.c+" panel"});
+    if(gx.length)bits.push("grounding melewati batas: "+gx.length+" panel");
+    if(tx.length)bits.push("thermograph tidak kurang dari "+T_LIMIT+"°C: "+tx.length+" panel");
+    out.push("Rincian temuan – "+bits.join("; ")+".");
+  }
+  const gm=ins.filter(function(p){return rec(p).grounding!=null});
+  const tm=ins.filter(function(p){return rec(p).thermo!=null});
+  if(gm.length){
+    const avg=gm.reduce(function(a,p){return a+rec(p).grounding},0)/gm.length;
+    const mx=gm.reduce(function(a,p){return rec(p).grounding>rec(a).grounding?p:a});
+    out.push("Grounding terukur pada "+gm.length+" panel, rata-rata "+avg.toFixed(2)+" ohm, tertinggi "+rec(mx).grounding+" ohm ("+mx.nama+", "+mx.lokasi+").");
+  }
+  if(tm.length){
+    const avg=tm.reduce(function(a,p){return a+rec(p).thermo},0)/tm.length;
+    const mx=tm.reduce(function(a,p){return rec(p).thermo>rec(a).thermo?p:a});
+    out.push("Thermograph terukur pada "+tm.length+" panel, rata-rata "+avg.toFixed(1)+"°C, tertinggi "+rec(mx).thermo+"°C ("+mx.nama+", "+mx.lokasi+").");
+  }
+  if(done-gm.length>0||done-tm.length>0)out.push("Catatan data: "+(done-gm.length)+" panel tidak diisi nilai grounding dan "+(done-tm.length)+" panel tidak diisi nilai thermograph; panel tersebut tidak dinilai pada parameter itu.");
+  const act=[];
+  if(temu.length)act.push("lakukan perbaikan dan verifikasi ulang pada panel temuan ("+temu.slice(0,8).map(function(p){return p.nama}).join(", ")+(temu.length>8?", dan "+(temu.length-8)+" lainnya":"")+")");
+  if(belum.length)act.push("jadwalkan inspeksi untuk "+belum.length+" panel yang belum diinspeksi");
+  if(done-gm.length>0||done-tm.length>0)act.push("lengkapi pengukuran grounding dan thermograph yang masih kosong");
+  out.push("Tindak lanjut yang disarankan: "+(act.length?act.join("; ")+".":"tidak ada tindak lanjut khusus, lanjutkan jadwal rutin."));
+  out.push("Analisa ini dibuat otomatis dari data yang diinput petugas dan perlu diverifikasi oleh penanggung jawab.");
+  return out;
+}
+async function buildPdf(){
+  await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js");
+  const J=window.jspdf.jsPDF;const doc=new J({orientation:"landscape",unit:"mm",format:"a4"});
+  const list=panels.filter(function(p){return p.bulan===month}).sort(function(a,b){return WEEKS.indexOf(a.minggu)-WEEKS.indexOf(b.minggu)});
+  const W=doc.internal.pageSize.getWidth(),M=10;
+  const st=stats(list);const stamp=new Date().toLocaleString("id-ID",{dateStyle:"long",timeStyle:"short"});
+  doc.setFont("helvetica","bold");doc.setFontSize(14);
+  doc.text("LAPORAN CHECK LIST PANEL DISTRIBUSI LISTRIK TEGANGAN RENDAH",M,14);
+  doc.setFont("helvetica","normal");doc.setFontSize(10);
+  doc.text("Bagian Teknik Farmasi - Sie WSE",M,20);
+  doc.text("Periode: "+(month===NJ?NJ:month+" "+year)+"   |   Dicetak: "+stamp,M,25);
+  const wrows=[];
+  const wks=month===NJ?[""]:WEEKS.filter(function(x){return list.some(function(p){return p.minggu===x})});
+  wks.forEach(function(x){const l=list.filter(function(p){return p.minggu===x});const s=stats(l);wrows.push([x?"Minggu "+x:"-",s.n,s.done,s.belum,s.temuan])});
+  wrows.push(["Total",st.n,st.done,st.belum,st.temuan]);
+  doc.autoTable({startY:29,head:[["Ringkasan","Panel terjadwal","Sudah diinspeksi","Belum","Ada temuan"]],body:wrows,theme:"grid",styles:{fontSize:8.5,cellPadding:1.6},headStyles:{fillColor:[40,70,110]},margin:{left:M,right:W/2+10},
+    didParseCell:function(d){if(d.section==="body"&&d.row.index===wrows.length-1)d.cell.styles.fontStyle="bold"}});
+  let y=doc.lastAutoTable.finalY+7;
+  doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("Analisa singkat",M,y);y+=5;
+  doc.setFont("helvetica","normal");doc.setFontSize(9);
+  analisa(list).forEach(function(t,i){
+    const lines=doc.splitTextToSize((i+1)+". "+t,W-2*M);
+    if(y+lines.length*4.2>doc.internal.pageSize.getHeight()-14){doc.addPage();y=14}
+    doc.text(lines,M,y);y+=lines.length*4.2+1.2;
+  });
+  const temu=list.filter(function(p){const r=rec(p);return r&&findings(p,r).length});
+  if(temu.length){
+    doc.autoTable({startY:y+3,head:[["No","Nama panel","Lokasi","Temuan","Catatan petugas"]],
+      body:temu.map(function(p,i){const r=rec(p);return[i+1,p.nama,p.lokasi,findings(p,r).join("; "),r.catatan||"-"]}),
+      theme:"grid",styles:{fontSize:8,cellPadding:1.5,overflow:"linebreak"},headStyles:{fillColor:[165,37,26]},
+      columnStyles:{0:{cellWidth:9},1:{cellWidth:38},2:{cellWidth:55},3:{cellWidth:95},4:{cellWidth:"auto"}},margin:{left:M,right:M}});
+  }
+  doc.addPage();
+  doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("Hasil check list per panel - "+(month===NJ?NJ:month+" "+year),M,12);
+  const ok=function(r,k){return r?(r[k]?"OK":"Tidak"):"-"};
+  const body=list.map(function(p,i){
+    const r=rec(p);const s=statusOf(p);
+    const stLabel=s==="belum"?"Belum":s==="temuan"?"Temuan":isConfirmed(r)?"Terkonfirmasi\n"+fmtPerson(r.chiefBy,r.chiefNik):"Menunggu chief";
+    const cNote=r&&r.catatan?r.catatan:"";
+    const logTxt=r?fmtCancelLogs(r):"";
+    const noteCol=cNote+(logTxt?(cNote?"\n":"")+"[Riwayat batal: "+logTxt+"]":"");
+    return[i+1,p.minggu||"-",p.nama+(p.c3?" (check list 3 bln)":""),p.lokasi,ok(r,"kondisi"),ok(r,"lampu"),ok(r,"alat"),ok(r,"breaker"),
+      r&&r.grounding!=null?String(r.grounding):"-",r&&r.thermo!=null?String(r.thermo):"-",
+      stLabel,
+      r?fmtPerson(r.petugas,r.nik)+"\n"+fmtTime(r.waktu):"-",noteCol];
+  });
+  doc.autoTable({startY:15,
+    head:[["No","Mgg","Nama panel","Lokasi","Kondisi bersih & terkunci","Lampu indikator","Alat ukur","Breaker / kontaktor / bus bar","Grounding (ohm)","Thermo (°C)","Status / Konf. Chief","Petugas (NIK) / waktu","Catatan / Riwayat batal"]],
+    body:body,theme:"grid",styles:{fontSize:6.9,cellPadding:1.2,overflow:"linebreak",valign:"middle"},
+    headStyles:{fillColor:[40,70,110],halign:"center",fontSize:6.6},
+    columnStyles:{0:{cellWidth:8,halign:"center"},1:{cellWidth:9,halign:"center"},2:{cellWidth:30},3:{cellWidth:35},4:{cellWidth:16,halign:"center"},5:{cellWidth:15,halign:"center"},6:{cellWidth:13,halign:"center"},7:{cellWidth:19,halign:"center"},8:{cellWidth:15,halign:"center"},9:{cellWidth:13,halign:"center"},10:{cellWidth:24,halign:"center"},11:{cellWidth:32},12:{cellWidth:"auto"}},
+    margin:{left:M,right:M,top:12},
+    didParseCell:function(d){
+      if(d.section!=="body")return;
+      const s=body[d.row.index][10];
+      if(s==="Temuan")d.cell.styles.fillColor=[251,225,221];
+      if(s==="Menunggu chief")d.cell.styles.fillColor=[255,236,203];
+      if(s==="Belum")d.cell.styles.textColor=[110,120,135];
+      if(d.cell.raw==="Tidak")d.cell.styles.textColor=[165,37,26];
+    }});
+  const pages=doc.internal.getNumberOfPages();
+  for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(110);
+    doc.text("Halaman "+i+" dari "+pages,W-M,doc.internal.pageSize.getHeight()-5,{align:"right"});
+    doc.text("Check list panel TR - "+(month===NJ?NJ:month+" "+year),M,doc.internal.pageSize.getHeight()-5);}
+  return doc.output("blob");
+}
+async function cetakPdf(){
+  if(!isAdmin()){toast("Hanya Admin yang dapat mencetak/mengunduh PDF.");return}
+  const b=$("pdfbtn");if(b.disabled)return;
+  b.disabled=true;const t0=b.textContent;b.textContent="Menyiapkan PDF...";
+  const filename="Checklist Panel TR "+(month===NJ?"Tanpa jadwal":month+" "+year)+".pdf";
+  try{
+    const blob=await buildPdf();
+    if(dl&&typeof dl.save==="function"){
+      await dl.save({filename:filename,data:blob});
+    }else{
+      downloadBlob(blob,filename);
+    }
+    toast("PDF siap diunduh");
+  }catch(e){
+    if(e&&e.code==="declined"){}
+    else toast("Gagal membuat PDF. Pastikan koneksi internet aktif untuk memuat library PDF, atau gunakan Download CSV.");
+  }
+  b.disabled=false;b.textContent=t0;
+}
+
+async function syncConfigRemote(){
+  if(!db||!canWrite)return;
+  try{await db.doc("config/app").set({users:users,panelCfg:panelCfg,updatedAt:new Date().toISOString()})}catch(e){}
+}
+
+function closeModal(){$("modal").textContent="";document.removeEventListener("keydown",onKey)}
+function onKey(e){if(e.key==="Escape")closeModal()}
+function showSheet(sheet){
+  const ov=el("div",{class:"ov",onclick:function(e){if(e.target===ov)closeModal()}},sheet);
+  $("modal").textContent="";$("modal").append(ov);
+  document.addEventListener("keydown",onKey);
+}
+
+function openLoginModal(){
+  const err=el("div",{class:"err",role:"alert"});
+  const ui=el("input",{type:"text",id:"l-u",placeholder:"Username (mis. teknisi, chief, admin)",autocomplete:"username"});
+  const pi=el("input",{type:"password",id:"l-p",placeholder:"Password",autocomplete:"current-password"});
+  if(session&&session.username)ui.value=session.username;
+
+  async function doLogin(){
+    err.textContent="";
+    const uname=ui.value.trim().toLowerCase();
+    const pw=pi.value;
+    if(!uname||!pw){err.textContent="Isi username dan password.";return}
+    const found=users.find(function(u){return String(u.username).toLowerCase()===uname});
+    const h=await hashPass(pw);
+    if(!found||found.passHash!==h){err.textContent="Username atau password salah.";return}
+    session={userId:found.id,username:found.username,name:resolvePersonName(found.name,found.username,found.role),nik:found.nik||"",role:found.role};
+    lsSet(LS_SESSION,session);
+    closeModal();render();toast("Masuk sebagai "+ROLE_LABEL[found.role]+" ("+fmtPerson(session.name,session.nik)+")");
+  }
+
+  const sheet=el("div",{class:"sheet",role:"dialog","aria-modal":"true","aria-labelledby":"lt"},
+    el("h3",{id:"lt"},"Masuk ke Sistem Inspeksi"),
+    el("div",{class:"sub"},"Pilih akun sesuai tingkatan: Teknisi, Chief, atau Admin"),
+    el("div",{class:"fld"},el("label",{for:"l-u"},"Username"),ui),
+    el("div",{class:"fld"},el("label",{for:"l-p"},"Password"),pi),
+    el("div",{class:"hint",style:"color:var(--mute);font-size:.82rem"},"Akun bawaan: admin / admin123 · chief / chief123 · teknisi / teknisi123"),
+    err,
+    el("div",{class:"acts"},
+      el("button",{class:"btn pri",type:"button",onclick:doLogin},"Masuk"),
+      el("button",{class:"btn",type:"button",onclick:closeModal},"Batal")
+    )
+  );
+  showSheet(sheet);
+  ui.focus();
+}
+
+function openUsersModal(){
+  if(!isAdmin()){toast("Hanya Admin yang dapat mengelola akun.");return}
+  function renderSheet(){
+    const err=el("div",{class:"err",role:"alert"});
+    const uName=el("input",{type:"text",placeholder:"Username baru (tanpa spasi)"});
+    const uFull=el("input",{type:"text",placeholder:"Nama lengkap petugas"});
+    const uNik=el("input",{type:"text",placeholder:"Contoh: 2024001"});
+    const uRole=el("select",{},
+      el("option",{value:"teknisi"},"Teknisi"),
+      el("option",{value:"chief"},"Chief"),
+      el("option",{value:"admin"},"Admin")
+    );
+    const uPass=el("input",{type:"password",placeholder:"Password"});
+
+    async function addUser(){
+      err.textContent="";
+      const un=uName.value.trim().toLowerCase();
+      const nm=uFull.value.trim();
+      const nk=uNik.value.trim();
+      const rl=uRole.value;
+      const pw=uPass.value;
+      if(!un||!nm||!nk||!pw){err.textContent="Lengkapi username, nama lengkap, NIK, dan password.";return}
+      if(users.some(function(x){return x.username.toLowerCase()===un})){err.textContent="Username sudah digunakan.";return}
+      if(users.some(function(x){return String(x.nik||"").toLowerCase()===nk.toLowerCase()})){err.textContent="NIK sudah terdaftar pada akun lain.";return}
+      users.push({id:"u-"+Date.now(),username:un,name:nm,nik:nk,role:rl,passHash:await hashPass(pw)});
+      lsSet(LS_USERS,users);await syncConfigRemote();renderSheet();toast("Akun "+un+" (NIK "+nk+") ditambahkan");
+    }
+
+    async function editUsername(u){
+      const nn=prompt("Username baru untuk "+resolvePersonName(u.name,u.username,u.role)+" (tanpa spasi, huruf kecil):",u.username);
+      if(nn===null)return;
+      const trimmed=nn.trim().toLowerCase().replace(/\s+/g,"");
+      if(!trimmed){toast("Username tidak boleh kosong.");return}
+      if(!/^[a-z0-9._-]+$/.test(trimmed)){toast("Username hanya boleh huruf, angka, titik, underscore, atau strip.");return}
+      if(users.some(function(x){return x.id!==u.id&&String(x.username||"").toLowerCase()===trimmed})){toast("Username @"+trimmed+" sudah dipakai akun lain.");return}
+      const oldUn=u.username;
+      u.username=trimmed;
+      if(session&&session.userId===u.id){session.username=trimmed;lsSet(LS_SESSION,session)}
+      lsSet(LS_USERS,users);await syncConfigRemote();renderAuth();renderSheet();toast("Username @"+oldUn+" diubah ke @"+trimmed);
+    }
+
+    async function editName(u){
+      const curName=resolvePersonName(u.name,u.username,u.role);
+      const nn=prompt("Nama personil untuk akun @"+u.username+" ("+ROLE_LABEL[u.role]+"):",curName);
+      if(nn===null)return;
+      const trimmed=nn.trim();
+      if(!trimmed){toast("Nama personil tidak boleh kosong.");return}
+      u.name=trimmed;
+      if(session&&session.userId===u.id){session.name=trimmed;lsSet(LS_SESSION,session)}
+      lsSet(LS_USERS,users);await syncConfigRemote();renderAuth();renderSheet();toast("Nama personil @"+u.username+" diperbarui");
+    }
+
+    async function editNik(u){
+      const curName=resolvePersonName(u.name,u.username,u.role);
+      const nn=prompt("NIK baru untuk "+curName+" (@"+u.username+"):",u.nik||"");
+      if(nn===null)return;
+      const trimmed=nn.trim();
+      if(!trimmed){toast("NIK tidak boleh kosong.");return}
+      if(users.some(function(x){return x.id!==u.id&&String(x.nik||"").toLowerCase()===trimmed.toLowerCase()})){toast("NIK sudah dipakai akun lain.");return}
+      u.nik=trimmed;
+      if(session&&session.userId===u.id){session.nik=trimmed;lsSet(LS_SESSION,session)}
+      lsSet(LS_USERS,users);await syncConfigRemote();renderAuth();renderSheet();toast("NIK "+u.username+" diperbarui");
+    }
+
+    async function changePass(u){
+      const np=prompt("Password baru untuk "+u.username+" ("+ROLE_LABEL[u.role]+"):");
+      if(!np)return;
+      u.passHash=await hashPass(np);
+      lsSet(LS_USERS,users);await syncConfigRemote();toast("Password "+u.username+" diperbarui");
+    }
+
+    async function deleteUser(u){
+      if(u.id===session.userId){toast("Tidak bisa menghapus akun yang sedang aktif.");return}
+      if(!confirm("Hapus akun "+u.username+"?"))return;
+      users=users.filter(function(x){return x.id!==u.id});
+      lsSet(LS_USERS,users);await syncConfigRemote();renderSheet();toast("Akun dihapus");
+    }
+
+    const listEl=el("div",null,users.map(function(u){
+      return el("div",{class:"uitem"},
+        el("div",null,
+          el("strong",null,resolvePersonName(u.name,u.username,u.role)),
+          el("span",{style:"color:var(--mute);margin-left:6px"},"@"+u.username),
+          el("span",{class:"role-badge "+u.role,style:"margin-left:8px"},ROLE_LABEL[u.role]),
+          el("div",{style:"font-size:.82rem;color:var(--mute);margin-top:2px"},"NIK: "+(u.nik||"-"))
+        ),
+        el("div",{style:"display:flex;gap:6px;flex-wrap:wrap"},
+          el("button",{class:"sbtn",type:"button",onclick:function(){editUsername(u)}},"Edit username"),
+          el("button",{class:"sbtn",type:"button",onclick:function(){editName(u)}},"Edit nama"),
+          el("button",{class:"sbtn",type:"button",onclick:function(){editNik(u)}},"Edit NIK"),
+          el("button",{class:"sbtn",type:"button",onclick:function(){changePass(u)}},"Ganti password"),
+          u.id!==session.userId?el("button",{class:"sbtn bad",type:"button",onclick:function(){deleteUser(u)}},"Hapus"):null
+        )
+      );
+    }));
+
+    const sheet=el("div",{class:"sheet",role:"dialog","aria-modal":"true","aria-labelledby":"ut"},
+      el("h3",{id:"ut"},"Kelola Akun & NIK (Admin)"),
+      el("div",{class:"sub"},"Buat akun baru, atur NIK, atau ubah password Admin, Chief, dan Teknisi"),
+      listEl,
+      el("hr",{style:"border:0;border-top:1px solid var(--line);margin:14px 0"}),
+      el("div",{style:"font-weight:700;margin-bottom:6px"},"Tambah akun baru"),
+      el("div",{class:"two"},
+        el("div",{class:"fld"},el("label",null,"Username"),uName),
+        el("div",{class:"fld"},el("label",null,"Tingkatan"),uRole)
+      ),
+      el("div",{class:"two"},
+        el("div",{class:"fld"},el("label",null,"Nama lengkap"),uFull),
+        el("div",{class:"fld"},el("label",null,"NIK (No. Induk Karyawan)"),uNik)
+      ),
+      el("div",{class:"fld"},el("label",null,"Password"),uPass),
+      err,
+      el("div",{class:"acts"},
+        el("button",{class:"btn pri",type:"button",onclick:addUser},"Simpan akun baru"),
+        el("button",{class:"btn",type:"button",onclick:closeModal},"Tutup")
+      )
+    );
+    showSheet(sheet);
+  }
+  renderSheet();
+}
+
+function openAddPanelModal(){
+  if(!isAdmin()){toast("Hanya Admin yang dapat menambah panel.");return}
+  const err=el("div",{class:"err",role:"alert"});
+  const ni=el("input",{type:"text",placeholder:"Contoh: SDP-BARU-01"});
+  const li=el("input",{type:"text",placeholder:"Contoh: Ruang utility lt 1"});
+  const mi=el("select",{},MONTHS.concat([NJ]).map(function(m){const o=el("option",{value:m},m);if(m===month)o.selected=true;return o}));
+  const wi=el("select",{},[""].concat(WEEKS).map(function(w){return el("option",{value:w},w?"Minggu "+w:"Tanpa minggu")}));
+  const c3i=el("input",{type:"checkbox"});
+
+  async function savePanel(){
+    err.textContent="";
+    const nama=ni.value.trim();
+    const lokasi=li.value.trim();
+    const bln=mi.value;
+    const mgg=bln===NJ?"":wi.value;
+    if(!nama||!lokasi){err.textContent="Nama panel dan lokasi wajib diisi.";return}
+    const id="adm-"+Date.now().toString(36);
+    panelCfg.added=panelCfg.added||[];
+    panelCfg.added.push({id:id,nama:nama,lokasi:lokasi,bulan:bln,minggu:mgg,c3:c3i.checked});
+    lsSet(LS_PANEL_CFG,panelCfg);
+    rebuildPanels();
+    await syncConfigRemote();
+    closeModal();render();toast("Panel "+nama+" ditambahkan");
+  }
+
+  const sheet=el("div",{class:"sheet",role:"dialog","aria-modal":"true","aria-labelledby":"apt"},
+    el("h3",{id:"apt"},"Tambah Panel Checklist (Admin)"),
+    el("div",{class:"sub"},"Menambahkan panel baru ke daftar inspeksi"),
+    el("div",{class:"fld"},el("label",null,"Nama panel"),ni),
+    el("div",{class:"fld"},el("label",null,"Lokasi"),li),
+    el("div",{class:"two"},
+      el("div",{class:"fld"},el("label",null,"Bulan"),mi),
+      el("div",{class:"fld"},el("label",null,"Minggu"),wi)
+    ),
+    el("label",{class:"chk"},c3i,el("span",null,"Tandai sebagai check list tiap 3 bulan")),
+    err,
+    el("div",{class:"acts"},
+      el("button",{class:"btn pri",type:"button",onclick:savePanel},"Simpan panel"),
+      el("button",{class:"btn",type:"button",onclick:closeModal},"Batal")
+    )
+  );
+  showSheet(sheet);
+  ni.focus();
+}
+
+function openModal(p){
+  const r=rec(p);
+  const role=currentRole();
+  const allowFill=canFillChecklist()&&canWrite&&loaded;
+  const allowConfirm=isChief()&&canWrite&&loaded&&!!r;
+
+  const loginName=session?(session.name||session.username):"";
+  const loginNik=session?(session.nik||""):"";
+  const displayPetugas=allowFill?loginName:(r?r.petugas||"-":"-");
+  const displayNik=allowFill?loginNik:(r?r.nik||"-":"-");
+
+  const v={kondisi:false,lampu:false,alat:false,breaker:false,grounding:"",thermo:"",catatan:""};
+  if(r){
+    ITEMS.forEach(function(it){v[it[0]]=!!r[it[0]]});
+    v.grounding=r.grounding==null?"":String(r.grounding);
+    v.thermo=r.thermo==null?"":String(r.thermo);
+    v.catatan=r.catatan||"";
+  }
+
+  const err=el("div",{class:"err",role:"alert"});
+  const find=el("div",{class:"find",hidden:true});
+  const gh=el("div",{class:"hint"}),th=el("div",{class:"hint"});
+  const boxes={};const rows={};
+  const gi=el("input",{type:"text",inputmode:"decimal",id:"f-g",placeholder:"mis. 1.8",autocomplete:"off",disabled:!allowFill});
+  const ti=el("input",{type:"text",inputmode:"decimal",id:"f-t",placeholder:"mis. 45",autocomplete:"off",disabled:!allowFill});
+  const pi=el("input",{type:"text",id:"f-p",readonly:true,tabindex:"-1"});
+  const ni=el("input",{type:"text",id:"f-nik",readonly:true,tabindex:"-1"});
+  const ci=el("textarea",{id:"f-c",rows:"3",placeholder:"Opsional: kondisi, tindak lanjut, dll.",disabled:!allowFill});
+  gi.value=v.grounding;ti.value=v.thermo;pi.value=displayPetugas;ni.value=displayNik;ci.value=v.catatan;
+
+  function cur(){return{kondisi:boxes.kondisi.checked,lampu:boxes.lampu.checked,alat:boxes.alat.checked,breaker:boxes.breaker.checked,grounding:num(gi.value),thermo:num(ti.value)}}
+  function refresh(){
+    const c=cur();
+    ITEMS.forEach(function(it){rows[it[0]].classList.toggle("on",boxes[it[0]].checked)});
+    const gl=gLimit(p);
+    if(gi.value.trim()===""){gh.textContent="Batas maksimal "+gl+" ohm"+(isDC(p)?" (data center)":"")+". Kosongkan jika tidak diukur.";gh.className="hint"}
+    else if(c.grounding==null){gh.textContent="Isi angka, contoh 1.8";gh.className="hint bad"}
+    else if(c.grounding>gl){gh.textContent="Melebihi batas "+gl+" ohm: tercatat sebagai temuan";gh.className="hint bad"}
+    else{gh.textContent="Sesuai batas (maks "+gl+" ohm)";gh.className="hint ok"}
+    if(ti.value.trim()===""){th.textContent="Harus kurang dari "+T_LIMIT+"ºC. Kosongkan jika tidak diukur.";th.className="hint"}
+    else if(c.thermo==null){th.textContent="Isi angka, contoh 45";th.className="hint bad"}
+    else if(c.thermo>=T_LIMIT){th.textContent="Tidak kurang dari "+T_LIMIT+"ºC: tercatat sebagai temuan";th.className="hint bad"}
+    else{th.textContent="Sesuai batas (kurang dari "+T_LIMIT+"ºC)";th.className="hint ok"}
+    const f=findings(p,c);
+    find.hidden=!f.length;find.textContent=f.length?"Akan tercatat sebagai temuan: "+f.length+" item belum sesuai":"";
+  }
+  ITEMS.forEach(function(it){
+    const cb=el("input",{type:"checkbox",id:"f-"+it[0],disabled:!allowFill});
+    cb.checked=v[it[0]];cb.addEventListener("change",refresh);boxes[it[0]]=cb;
+    rows[it[0]]=el("label",{class:"chk",for:"f-"+it[0]},cb,el("span",null,it[1]));
+  });
+  gi.addEventListener("input",refresh);ti.addEventListener("input",refresh);
+
+  const saveBtn=el("button",{class:"btn pri",type:"button"},"Simpan inspeksi");
+  saveBtn.disabled=!allowFill;
+  saveBtn.addEventListener("click",async function(){
+    err.textContent="";
+    if(!allowFill||!session){err.textContent="Masuk sebagai Teknisi, Chief, atau Admin untuk menyimpan checklist.";return}
+    const c=cur();
+    if(gi.value.trim()!==""&&c.grounding==null){err.textContent="Nilai grounding harus berupa angka.";gi.focus();return}
+    if(ti.value.trim()!==""&&c.thermo==null){err.textContent="Nilai thermograph harus berupa angka.";ti.focus();return}
+    const who=session.name||session.username;
+    const whoNik=session.nik||"";
+    const key=year+"_"+p.id;
+    const prevLogs=getCancelLogs(r);
+    const obj={
+      tahun:year,panel:p.id,nama:p.nama,lokasi:p.lokasi,bulan:p.bulan,minggu:p.minggu,
+      kondisi:c.kondisi,lampu:c.lampu,alat:c.alat,breaker:c.breaker,
+      grounding:c.grounding,thermo:c.thermo,
+      petugas:who,nik:whoNik,petugasUser:session.username,petugasRole:session.role,
+      catatan:ci.value.trim(),waktu:new Date().toISOString(),
+      chiefConfirmed:false,chiefBy:"",chiefUser:"",chiefRole:"",chiefNik:"",chiefAt:"",
+      cancelLogs:prevLogs
+    };
+    saveBtn.disabled=true;saveBtn.textContent="Menyimpan...";
+    try{
+      if(db)await db.doc("inspeksi/"+key).set(obj);
+      recs.set(key,obj);saveLocalRec(key,obj);
+      closeModal();render();toast("Tersimpan oleh "+fmtPerson(who,whoNik)+" (menunggu konfirmasi chief)");
+    }catch(e){
+      saveBtn.disabled=false;saveBtn.textContent="Simpan inspeksi";
+      err.textContent="Gagal menyimpan. Periksa koneksi atau hak akses lalu coba lagi.";
+    }
+  });
+
+  let chiefBox=null;
+  if(r){
+    const conf=isConfirmed(r);
+    const chiefActs=[];
+    let cancelForm=null;
+    if(isChief()){
+      if(!conf){
+        const cBtn=el("button",{class:"btn okbtn",type:"button",disabled:!allowConfirm},"Konfirmasi inspeksi (Chief)");
+        cBtn.addEventListener("click",async function(){
+          const key=year+"_"+p.id;
+          const updated=Object.assign({},r,{
+            chiefConfirmed:true,
+            chiefBy:resolvePersonName(session&&session.name,session&&session.username,"chief"),
+            chiefUser:(session&&session.username)||"",
+            chiefRole:(session&&session.role)||"chief",
+            chiefNik:(session&&session.nik)||"",
+            chiefAt:new Date().toISOString(),
+            cancelLogs:getCancelLogs(r)
+          });
+          cBtn.disabled=true;cBtn.textContent="Mengonfirmasi...";
+          try{
+            if(db)await db.doc("inspeksi/"+key).set(updated);
+            recs.set(key,updated);saveLocalRec(key,updated);
+            closeModal();render();toast("Dikonfirmasi Chief: "+fmtPerson(updated.chiefBy,updated.chiefNik));
+          }catch(e){cBtn.disabled=false;cBtn.textContent="Konfirmasi inspeksi (Chief)";err.textContent="Gagal mengonfirmasi."}
+        });
+        chiefActs.push(cBtn);
+      }else{
+        const reasonInput=el("textarea",{rows:"2",placeholder:"Wajib diisi (min. "+MIN_CANCEL_REASON+" karakter). Contoh: Salah klik, ditemukan indikator lampu mati saat cek ulang."});
+        const cancelErr=el("div",{class:"err",role:"alert"});
+        const confirmCancelBtn=el("button",{class:"btn del",type:"button",disabled:!allowConfirm},"Simpan pembatalan");
+        const closeCancelBtn=el("button",{class:"btn",type:"button",onclick:function(){
+          cancelForm.hidden=true;
+          cancelErr.textContent="";
+          reasonInput.value="";
+        }},"Tutup");
+
+        cancelForm=el("div",{class:"cancel-form",hidden:true},
+          el("div",{style:"font-weight:600;font-size:.88rem;margin-bottom:4px"},"Alasan pembatalan konfirmasi (wajib diisi):"),
+          reasonInput,
+          cancelErr,
+          el("div",{class:"acts",style:"margin-top:8px"},confirmCancelBtn,closeCancelBtn)
+        );
+
+        confirmCancelBtn.addEventListener("click",async function(){
+          cancelErr.textContent="";
+          const reason=reasonInput.value.trim();
+          if(reason.length<MIN_CANCEL_REASON){
+            cancelErr.textContent="Alasan pembatalan wajib diisi minimal "+MIN_CANCEL_REASON+" karakter.";
+            reasonInput.focus();
+            return;
+          }
+          const key=year+"_"+p.id;
+          const logs=getCancelLogs(r).slice();
+          logs.push({
+            by:resolvePersonName(session&&session.name,session&&session.username,"chief"),
+            user:(session&&session.username)||"",
+            role:(session&&session.role)||"chief",
+            nik:(session&&session.nik)||"",
+            at:new Date().toISOString(),
+            reason:reason,
+            prevChiefBy:r.chiefBy||"",
+            prevChiefNik:r.chiefNik||""
+          });
+          const updated=Object.assign({},r,{
+            chiefConfirmed:false,chiefBy:"",chiefUser:"",chiefRole:"",chiefNik:"",chiefAt:"",
+            cancelLogs:logs
+          });
+          confirmCancelBtn.disabled=true;
+          confirmCancelBtn.textContent="Membatalkan...";
+          try{
+            if(db)await db.doc("inspeksi/"+key).set(updated);
+            recs.set(key,updated);saveLocalRec(key,updated);
+            closeModal();render();toast("Konfirmasi dibatalkan & alasan tercatat di riwayat");
+          }catch(e){
+            confirmCancelBtn.disabled=false;
+            confirmCancelBtn.textContent="Simpan pembatalan";
+            cancelErr.textContent="Gagal membatalkan konfirmasi.";
+          }
+        });
+
+        const uBtn=el("button",{class:"btn",type:"button",disabled:!allowConfirm,onclick:function(){
+          cancelForm.hidden=!cancelForm.hidden;
+          if(!cancelForm.hidden)reasonInput.focus();
+        }},"Batalkan konfirmasi");
+        chiefActs.push(uBtn);
+      }
+    }
+
+    const logs=getCancelLogs(r);
+    const logBox=logs.length?el("div",{class:"cancel-log"},
+      el("div",{class:"cancel-log-title"},"Riwayat pembatalan konfirmasi ("+logs.length+")"),
+      logs.slice().reverse().map(function(l){
+        const roleTxt=l.role?ROLE_LABEL[l.role]||l.role:"Chief";
+        return el("div",{class:"cancel-log-item"},
+          el("div",null,
+            el("strong",null,fmtPerson(l.by,l.nik,l.user,l.role)),
+            el("span",{style:"color:var(--mute)"}," ("+roleTxt+") · "+fmtTime(l.at))
+          ),
+          el("div",{style:"margin-top:2px"},"Alasan: "+l.reason)
+        );
+      })
+    ):null;
+
+    chiefBox=el("div",{class:"chiefbox "+(conf?"confirmed":"pending")},
+      el("div",{style:"font-weight:700"},conf?"✓ Sudah dikonfirmasi Chief":"⏳ Menunggu konfirmasi Chief"),
+      el("div",{style:"font-size:.86rem;margin-top:2px"},
+        conf?("Oleh "+fmtPerson(r.chiefBy,r.chiefNik)+" · "+fmtTime(r.chiefAt)):"Checklist sudah disimpan teknisi, menunggu verifikasi Chief."
+      ),
+      chiefActs.length?el("div",{class:"acts",style:"margin-top:8px"},chiefActs):null,
+      cancelForm,
+      logBox
+    );
+  }
+
+  const okAll=el("button",{class:"btn",type:"button",disabled:!allowFill,onclick:function(){ITEMS.forEach(function(it){boxes[it[0]].checked=true});refresh()}},"Centang semua OK");
+  const cancel=el("button",{class:"btn",type:"button",onclick:closeModal},"Batal");
+
+  let delRecBtn=null;
+  if(r&&isAdmin()){
+    delRecBtn=el("button",{class:"btn del",type:"button",disabled:!(canWrite&&loaded)},"Hapus hasil");
+    let armed=false;
+    delRecBtn.addEventListener("click",async function(){
+      if(!armed){armed=true;delRecBtn.textContent="Yakin hapus hasil?";return}
+      const key=year+"_"+p.id;
+      try{
+        if(db)await db.doc("inspeksi/"+key).delete();
+        recs.delete(key);saveLocalRec(key,null);
+        closeModal();render();toast("Hasil inspeksi dihapus");
+      }catch(e){err.textContent="Gagal menghapus hasil."}
+    });
+  }
+
+  let delPanelBtn=null;
+  if(isAdmin()){
+    delPanelBtn=el("button",{class:"btn del",type:"button"},"Hapus panel");
+    let armedP=false;
+    delPanelBtn.addEventListener("click",async function(){
+      if(!armedP){armedP=true;delPanelBtn.textContent="Yakin hapus panel ini?";return}
+      panelCfg.deleted=Array.from(new Set((panelCfg.deleted||[]).concat([p.id])));
+      lsSet(LS_PANEL_CFG,panelCfg);
+      rebuildPanels();
+      await syncConfigRemote();
+      closeModal();render();toast("Panel "+p.nama+" dihapus dari daftar");
+    });
+  }
+
+  const sheet=el("div",{class:"sheet",role:"dialog","aria-modal":"true","aria-labelledby":"mt"},
+    el("h3",{id:"mt"},p.nama),
+    el("div",{class:"sub"},p.lokasi+" · "+(p.bulan===NJ?NJ:p.bulan+(p.minggu?", minggu "+p.minggu:"")+" "+year)),
+    r?el("div",{class:"last"},"Terakhir disimpan "+fmtTime(r.waktu)+" oleh "+fmtPerson(r.petugas,r.nik)):null,
+    !role?el("div",{class:"banner bad"},"Anda belum masuk. Klik \"Masuk akun\" (Teknisi, Chief, atau Admin) untuk mengisi atau mengonfirmasi checklist."):null,
+    chiefBox,
+    okAll,
+    el("div",{style:"height:8px"}),
+    ITEMS.map(function(it){return rows[it[0]]}),
+    el("div",{class:"two"},
+      el("div",{class:"fld"},el("label",{for:"f-g"},"Grounding (ohm)"),gi,gh),
+      el("div",{class:"fld"},el("label",{for:"f-t"},"Thermograph (ºC)"),ti,th)),
+    find,
+    el("div",{class:"two"},
+      el("div",{class:"fld"},el("label",{for:"f-p"},"Nama petugas (otomatis)"),pi),
+      el("div",{class:"fld"},el("label",{for:"f-nik"},"NIK (otomatis)"),ni)),
+    el("div",{class:"hint",style:"color:var(--mute);font-size:.8rem;margin-top:-8px;margin-bottom:8px"},"Terisi & terkunci otomatis sesuai akun yang sedang login."),
+    el("div",{class:"fld"},el("label",{for:"f-c"},"Catatan"),ci),
+    err,
+    el("div",{class:"acts"},saveBtn,cancel,delRecBtn,delPanelBtn)
+  );
+  showSheet(sheet);
+  refresh();
+}
+
+function setBanner(text,bad){const b=$("banner");b.hidden=!text;b.textContent=text||"";b.classList.toggle("bad",!!bad)}
+
+async function connectFirestore(c){
+  db=c;
+  try{
+    const cfgDoc=await db.doc("config/app").get();
+    if(cfgDoc&&cfgDoc.exists){
+      const cd=cfgDoc.data();
+      hasRemoteCfg=true;
+      if(Array.isArray(cd.users)&&cd.users.length){
+        users=cd.users;
+        lsSet(LS_USERS,users);
+        if(session&&session.userId){
+          const me=users.find(function(x){return x.id===session.userId});
+          if(me){
+            session.username=me.username;
+            session.name=me.name||me.username;
+            session.nik=me.nik||"";
+            session.role=me.role;
+            lsSet(LS_SESSION,session);
+          }
+        }
+      }
+      if(cd.panelCfg){
+        panelCfg=cd.panelCfg;
+        lsSet(LS_PANEL_CFG,panelCfg);
+        rebuildPanels();
+      }
+    }
+  }catch(e){}
+  await ensureUsers();
+  renderAuth();
+  db.collection("inspeksi").onSnapshot(function(snap){
+    loaded=true;setBanner("",false);
+    snap.docs.forEach(function(d){
+      const x=d.data();
+      if(x&&x.tahun&&x.panel){
+        const k=x.tahun+"_"+x.panel;
+        recs.set(k,x);saveLocalRec(k,x);
+      }
+    });
+    render();
+  },function(){
+    loaded=true;
+    setBanner("Mode cadangan lokal aktif (tidak dapat terhubung ke Firestore, cek aturan/koneksi).",true);
+    render();
+  });
+}
+
+window.__START_APP__=function(){
+  if(started)return;
+  started=true;
+  loadLocalRecs();
+  const ys=$("year");
+  [year-1,year,year+1].forEach(function(y){const o=el("option",{value:y},y);if(y===year)o.selected=true;ys.append(o)});
+  ys.addEventListener("change",function(){year=Number(ys.value);render()});
+  $("q").addEventListener("input",function(e){q=e.target.value;renderList()});
+  $("status").addEventListener("change",function(e){status=e.target.value;renderList()});
+  $("addpanelbtn").addEventListener("click",openAddPanelModal);
+  $("csvbtn").addEventListener("click",downloadCsv);
+  $("pdfbtn").addEventListener("click",cetakPdf);
+  render();
+
+  setBanner("Memuat data inspeksi...",false);
+  const timer=setTimeout(function(){
+    if(!loaded){
+      loaded=true;
+      setBanner("Memakai data lokal sementara (menunggu respons Firestore)...",false);
+      render();
+    }
+  },4000);
+
+  if(window.__FIREBASE_DB__){
+    connectFirestore(window.__FIREBASE_DB__).finally(function(){clearTimeout(timer)});
+  }else if(window.claude&&typeof window.claude.use==="function"){
+    window.claude.use("downloads").then(function(d){if(d)dl=d}).catch(function(){});
+    (async function(){
+      try{
+        const c=await window.claude.use("db");
+        if(!c){clearTimeout(timer);await ensureUsers();loaded=true;setBanner("",false);render();return}
+        await connectFirestore(c);
+        clearTimeout(timer);
+        try{const u=await window.claude.use("user");const w=u?await u.can("data.write"):null;canWrite=w!==false}catch(e){canWrite=true}
+      }catch(e){clearTimeout(timer);await ensureUsers();loaded=true;setBanner("",false);render()}
+    })();
+  }else{
+    ensureUsers().then(function(){
+      clearTimeout(timer);loaded=true;setBanner("",false);render();
+    });
+  }
+};
+
+if(window.__FIREBASE_DB__){
+  window.__START_APP__();
+}else{
+  setTimeout(function(){window.__START_APP__()},1500);
+}
+})();
+</script>
+</body>
+</html>
