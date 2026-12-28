@@ -166,7 +166,7 @@ input[readonly]{background:var(--idlebg);color:var(--ink);cursor:not-allowed}
 .step-rst{border:0;background:transparent;color:var(--mute);cursor:pointer;font-size:.78rem;text-decoration:underline;padding:0}
 .step-rst:hover{color:var(--bad)}
 .step-rst:disabled{opacity:.4;cursor:not-allowed}
-.rst-row{display:flex;gap:3px;grid-template-columns:repeat(3,minmax(0,1fr));display:grid}
+.rst-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
 .rst-row input{min-height:36px;padding:6px;border-radius:8px;text-align:center;font-size:.88rem}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 16px;min-height:46px;cursor:pointer;font-weight:600}
@@ -395,7 +395,7 @@ const LS_RECS="inspeksi-recs-v1";
 const MIN_CANCEL_REASON=10;
 const COS_PHI_MIN=0.87;
 const CAP_STEPS=12;
-const PHASES=["r","s","t"];
+const MIN_YEAR=2025;
 
 // ----- helpers
 function el(tag,attrs){
@@ -561,6 +561,28 @@ const now=new Date();
 let year=now.getFullYear(),month=MONTHS[now.getMonth()],week="",status="",q="";
 let db=null,loaded=false,canWrite=true,started=false;
 const recs=new Map();
+
+function syncYearOptions(){
+  const ys=$("year");
+  if(!ys)return;
+  const maxYear=Math.max(new Date().getFullYear()+5,year+1);
+  const yearSet=new Set();
+  for(let y=MIN_YEAR;y<=maxYear;y++)yearSet.add(y);
+  yearSet.add(year);
+  recs.forEach(function(v){if(v&&v.tahun)yearSet.add(Number(v.tahun))});
+  const sorted=Array.from(yearSet).sort(function(a,b){return a-b});
+  const curVals=Array.from(ys.options).map(function(o){return Number(o.value)});
+  if(sorted.length===curVals.length&&sorted.every(function(v,i){return v===curVals[i]})){
+    ys.value=String(year);
+    return;
+  }
+  ys.textContent="";
+  sorted.forEach(function(y){
+    const o=el("option",{value:y},y);
+    if(y===year)o.selected=true;
+    ys.append(o);
+  });
+}
 
 function loadLocalRecs(){
   const saved=lsGet(LS_RECS,{});
@@ -1450,6 +1472,7 @@ function openModal(p){
     try{
       if(db)await db.doc("inspeksi/"+key).set(obj);
       recs.set(key,obj);saveLocalRec(key,obj);
+      syncYearOptions();
       closeModal();render();toast("Tersimpan oleh "+fmtPerson(who,whoNik)+" (menunggu konfirmasi chief)");
     }catch(e){
       saveBtn.disabled=false;saveBtn.textContent="Simpan inspeksi";
@@ -1682,6 +1705,7 @@ async function connectFirestore(c){
         recs.set(k,x);saveLocalRec(k,x);
       }
     });
+    syncYearOptions();
     render();
   },function(){
     loaded=true;
@@ -1695,7 +1719,7 @@ window.__START_APP__=function(){
   started=true;
   loadLocalRecs();
   const ys=$("year");
-  [year-1,year,year+1].forEach(function(y){const o=el("option",{value:y},y);if(y===year)o.selected=true;ys.append(o)});
+  syncYearOptions();
   ys.addEventListener("change",function(){year=Number(ys.value);render()});
   $("q").addEventListener("input",function(e){q=e.target.value;renderList()});
   $("status").addEventListener("change",function(e){status=e.target.value;renderList()});
