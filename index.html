@@ -47,7 +47,7 @@ input[readonly]{background:var(--idlebg);color:var(--ink);cursor:not-allowed}
 <header class="top">
   <div>
     <h1>Inspeksi Panel Listrik TR</h1>
-    <p>Bagian Teknik Farmasi · Sie WSE · Check list panel distribusi listrik tegangan rendah</p>
+    <p>Bagian Teknik Farmasi · Sie WSE · Checklist panel distribusi &amp; capacitor bank tegangan rendah</p>
   </div>
   <div class="top-right">
     <label class="yr">Tahun <select id="year" aria-label="Tahun inspeksi"></select></label>
@@ -123,6 +123,7 @@ input[readonly]{background:var(--idlebg);color:var(--ink);cursor:not-allowed}
 .row .nm{font-weight:600;overflow-wrap:anywhere}
 .row .lc{color:var(--mute);font-size:.88rem;overflow-wrap:anywhere}
 .row .tag{display:inline-block;font-size:.72rem;background:var(--idlebg);color:var(--idle);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:middle;font-weight:500}
+.row .tag.cap{background:var(--warnbg);color:var(--warn);font-weight:600}
 .chip{flex:0 0 auto;font-size:.8rem;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap}
 .chip.belum{background:var(--idlebg);color:var(--idle)}
 .chip.menunggu{background:var(--warnbg);color:var(--warn)}
@@ -135,7 +136,7 @@ input[readonly]{background:var(--idlebg);color:var(--ink);cursor:not-allowed}
 
 <style>
 .ov{position:fixed;inset:0;background:rgba(10,15,22,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20}
-.sheet{background:var(--card);width:100%;max-width:580px;max-height:94vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 20px}
+.sheet{background:var(--card);width:100%;max-width:640px;max-height:94vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 20px}
 @media(min-width:640px){.ov{align-items:center}.sheet{border-radius:18px}}
 .sheet h3{margin:0;font-size:1.15rem;overflow-wrap:anywhere}
 .sheet .sub{color:var(--mute);font-size:.9rem;margin:2px 0 12px;overflow-wrap:anywhere}
@@ -156,6 +157,17 @@ input[readonly]{background:var(--idlebg);color:var(--ink);cursor:not-allowed}
 .fld .hint.bad{color:var(--bad);font-weight:600}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media(max-width:480px){.two{grid-template-columns:1fr}}
+.capbox{border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0;background:var(--bg)}
+.capbox h4{margin:0 0 4px;font-size:1rem}
+.cap-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+@media(max-width:540px){.cap-grid{grid-template-columns:1fr}}
+.step-card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.step-hd{display:flex;justify-content:space-between;align-items:center;font-size:.84rem;font-weight:700;margin-bottom:6px}
+.step-rst{border:0;background:transparent;color:var(--mute);cursor:pointer;font-size:.78rem;text-decoration:underline;padding:0}
+.step-rst:hover{color:var(--bad)}
+.step-rst:disabled{opacity:.4;cursor:not-allowed}
+.rst-row{display:flex;gap:3px;grid-template-columns:repeat(3,minmax(0,1fr));display:grid}
+.rst-row input{min-height:36px;padding:6px;border-radius:8px;text-align:center;font-size:.88rem}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 16px;min-height:46px;cursor:pointer;font-weight:600}
 .btn.pri{background:var(--acc);color:var(--accink);border-color:var(--acc);flex:1 1 160px}
@@ -181,7 +193,7 @@ input[readonly]{background:var(--idlebg);color:var(--ink);cursor:not-allowed}
 <div class="toast" id="toast" hidden role="status"></div>
 
 <script>
-// ===== Data panel (sumber: jadwal cleaning 12 bulan). Tambah panel baru di AKHIR grup bulannya agar ID tidak bergeser. "|c" = check list tiap 3 bln.
+// ===== Data panel (sumber: jadwal cleaning 12 bulan). Tambah panel baru di AKHIR grup bulannya agar ID tidak bergeser. "|c" = check list tiap 3 bln / capacitor bank.
 const DATA=[
 ["Januari","I","R.teknik",["P-Teknik"]],
 ["Januari","I","Parkiran timur",["P-M3","P-AC3","P-P4"]],
@@ -324,7 +336,6 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const fsDb = getFirestore(app);
 
-// Adapter agar pemanggilan db.doc(...).set/get/delete dan db.collection(...).onSnapshot tetap bekerja mulus
 window.__FIREBASE_DB__ = {
   doc(path) {
     const parts = String(path).split("/").filter(Boolean);
@@ -382,6 +393,9 @@ const LS_SESSION="inspeksi-session-v1";
 const LS_PANEL_CFG="inspeksi-panel-cfg-v1";
 const LS_RECS="inspeksi-recs-v1";
 const MIN_CANCEL_REASON=10;
+const COS_PHI_MIN=0.87;
+const CAP_STEPS=12;
+const PHASES=["r","s","t"];
 
 // ----- helpers
 function el(tag,attrs){
@@ -422,6 +436,42 @@ function fmtCancelLogs(r){
     const roleTxt=l.role?ROLE_LABEL[l.role]||l.role:"Chief";
     return (idx+1)+". ["+fmtTime(l.at)+"] "+fmtPerson(l.by,l.nik,l.user,l.role)+" ("+roleTxt+"): "+l.reason;
   }).join(" | ");
+}
+
+function detectPanelType(nama,c3){
+  if(/capasitor|capacitor/i.test(String(nama||""))||c3)return"capacitor";
+  return"distribusi";
+}
+function getPanelType(p,r){
+  if(r&&(r.panelType==="capacitor"||r.panelType==="distribusi"))return r.panelType;
+  if(p&&(p.panelType==="capacitor"||p.panelType==="distribusi"))return p.panelType;
+  return detectPanelType(p&&p.nama,p&&p.c3);
+}
+function isCapBank(p,r){return getPanelType(p,r)==="capacitor"}
+
+function normalizeCapSteps(raw){
+  const out=[];
+  for(let i=0;i<CAP_STEPS;i++){
+    const item=(Array.isArray(raw)&&raw[i])||{};
+    out.push({
+      step:i+1,
+      r:num(item.r),
+      s:num(item.s),
+      t:num(item.t)
+    });
+  }
+  return out;
+}
+function fmtStepShort(stepObj){
+  if(!stepObj)return"-";
+  const r=stepObj.r!=null?stepObj.r:"-";
+  const s=stepObj.s!=null?stepObj.s:"-";
+  const t=stepObj.t!=null?stepObj.t:"-";
+  if(r==="-"&&s==="-"&&t==="-")return"OFF/-";
+  return "R:"+r+" S:"+s+" T:"+t;
+}
+function activeStepCount(steps){
+  return normalizeCapSteps(steps).filter(function(st){return st.r!=null||st.s!=null||st.t!=null}).length;
 }
 
 async function hashPass(pw){
@@ -489,12 +539,13 @@ function rebuildPanels(){
     const k=M3[g[0]]||"tj";cnt[k]=(cnt[k]||0)+1;
     const id=k+"-"+String(cnt[k]).padStart(3,"0");
     if(!delSet.has(id)){
-      list.push({id:id,nama:nama,lokasi:g[2],bulan:g[0],minggu:g[1],c3:c3,custom:false});
+      list.push({id:id,nama:nama,lokasi:g[2],bulan:g[0],minggu:g[1],c3:c3,panelType:detectPanelType(nama,c3),custom:false});
     }
   });});
   (panelCfg.added||[]).forEach(function(ap){
     if(ap&&ap.id&&!delSet.has(ap.id)){
-      list.push({id:ap.id,nama:ap.nama,lokasi:ap.lokasi,bulan:ap.bulan,minggu:ap.minggu||"",c3:!!ap.c3,custom:true});
+      const pt=(ap.panelType==="capacitor"||ap.panelType==="distribusi")?ap.panelType:detectPanelType(ap.nama,ap.c3);
+      list.push({id:ap.id,nama:ap.nama,lokasi:ap.lokasi,bulan:ap.bulan,minggu:ap.minggu||"",c3:!!ap.c3||pt==="capacitor",panelType:pt,custom:true});
     }
   });
   panels=list;
@@ -537,7 +588,13 @@ function findings(p,r){
     if(!r[key])f.push(it[1]+": belum OK");
   });
   if(r.grounding!=null&&r.grounding>gLimit(p))f.push("Grounding "+r.grounding+" ohm melebihi "+gLimit(p)+" ohm");
-  if(r.thermo!=null&&r.thermo>=T_LIMIT)f.push("Thermograph "+r.thermo+"ºC, batas kurang dari "+T_LIMIT+"ºC");
+  if(r.thermo!=null&&r.thermo>=T_LIMIT)f.push("Thermograph "+r.thermo+"°C, batas kurang dari "+T_LIMIT+"°C");
+  if(isCapBank(p,r)){
+    const cosphi=num(r.cosPhi);
+    if(cosphi!=null&&cosphi<COS_PHI_MIN){
+      f.push("Cos φ "+cosphi+" kurang dari batas minimal "+COS_PHI_MIN.toFixed(2).replace(".",","));
+    }
+  }
   return f;
 }
 function isConfirmed(r){return !!(r&&r.chiefConfirmed)}
@@ -653,16 +710,19 @@ function renderList(){
     L.append(el("div",{class:"wh"},wk?"Minggu "+wk:"Panel tanpa jadwal",el("span",null,st.done+" dari "+st.n+" sudah diinspeksi")));
     g.forEach(function(p){
       const s=statusOf(p);const r=rec(p);
+      const cap=isCapBank(p,r);
       const confText=(r&&isConfirmed(r))?" · Konf: "+fmtPerson(r.chiefBy,r.chiefNik):"";
       const cancelCnt=getCancelLogs(r).length;
+      const cosTxt=(cap&&r&&r.cosPhi!=null)?" · Cos φ "+r.cosPhi:"";
       L.append(el("button",{class:"row",type:"button",onclick:function(){openModal(p)}},
         el("div",null,
           el("div",{class:"nm"},
             p.nama,
-            p.c3?el("span",{class:"tag"},"Check list tiap 3 bln"):null,
+            cap?el("span",{class:"tag cap"},"Capacitor Bank"):null,
+            p.c3?el("span",{class:"tag"},"Checklist tiap 3 bln"):null,
             cancelCnt?el("span",{class:"tag",style:"background:var(--badbg);color:var(--bad)"},"Riwayat batal: "+cancelCnt):null
           ),
-          el("div",{class:"lc"},p.lokasi+(r?" · "+fmtTime(r.waktu):""),confText)),
+          el("div",{class:"lc"},p.lokasi+cosTxt+(r?" · "+fmtTime(r.waktu):""),confText)),
         el("span",{class:"chip "+s},STATUS_LABEL[s])));
     });
   });
@@ -685,31 +745,34 @@ async function downloadCsv(){
   if(!isAdmin()){toast("Hanya Admin yang dapat mengunduh laporan CSV.");return}
   const list=panels.filter(function(p){return p.bulan===month}).sort(function(a,b){return WEEKS.indexOf(a.minggu)-WEEKS.indexOf(b.minggu)});
   const headerMain=[
-    "No","Tahun","Bulan","Minggu","ID Panel","Nama Panel","Lokasi","Jadwal 3 Bln",
+    "No","Tahun","Bulan","Minggu","ID Panel","Nama Panel","Jenis Panel","Lokasi","Jadwal 3 Bln",
     "Kondisi Bersih & Terkunci","Lampu Indikator","Alat Ukur","Breaker/Kontaktor/Bus Bar",
-    "Grounding (ohm)","Thermograph (C)","Status","Temuan"
+    "Grounding (ohm)","Thermograph (C)","Cos Phi","Status","Temuan"
   ];
   const headerDetail=[
-    "No","ID Panel","Nama Panel",
+    "No","ID Panel","Nama Panel","Jenis Panel",
     "Nama Personil Checklist","Jabatan Petugas","NIK Petugas","Waktu Inspeksi",
     "Konfirmasi Chief","Nama Personil Konfirmasi","Jabatan Konfirmasi","NIK Chief","Waktu Konfirmasi",
     "Catatan","Riwayat Pembatalan Konfirmasi"
   ];
   const rowsMain=list.map(function(p,i){
     const r=rec(p);const s=statusOf(p);
+    const cap=isCapBank(p,r);
     const stLabel=s==="belum"?"Belum":s==="temuan"?"Temuan":isConfirmed(r)?"Terkonfirmasi Chief":"Menunggu Chief";
     const fText=r?findings(p,r).join("; "):"";
     return[
-      i+1,year,p.bulan,p.minggu||"-",p.id,p.nama,p.lokasi,p.c3?"Ya":"Tidak",
+      i+1,year,p.bulan,p.minggu||"-",p.id,p.nama,cap?"Capacitor Bank":"Panel Distribusi",p.lokasi,p.c3?"Ya":"Tidak",
       itemLabel(r,"kondisi"),itemLabel(r,"lampu"),itemLabel(r,"alat"),itemLabel(r,"breaker"),
       r&&r.grounding!=null?r.grounding:"",r&&r.thermo!=null?r.thermo:"",
+      cap&&r&&r.cosPhi!=null?r.cosPhi:"",
       stLabel,fText
     ];
   });
   const rowsDetail=list.map(function(p,i){
     const r=rec(p);
+    const cap=isCapBank(p,r);
     return[
-      i+1,p.id,p.nama,
+      i+1,p.id,p.nama,cap?"Capacitor Bank":"Panel Distribusi",
       r?resolvePersonName(r.petugas,r.petugasUser,"teknisi"):"",r?(r.petugasRole?ROLE_LABEL[r.petugasRole]||r.petugasRole:"Teknisi"):"",r?(r.nik||""):"",
       r?fmtTime(r.waktu):"",isConfirmed(r)?"Ya":"Belum",
       r&&r.chiefBy?resolvePersonName(r.chiefBy,r.chiefUser,"chief"):"",r&&isConfirmed(r)?(r.chiefRole?ROLE_LABEL[r.chiefRole]||r.chiefRole:"Chief"):"",r&&r.chiefNik?r.chiefNik:"",
@@ -717,14 +780,40 @@ async function downloadCsv(){
       r?fmtCancelLogs(r):""
     ];
   });
+
+  const capPanels=list.filter(function(p){return isCapBank(p,rec(p))});
+  const capHeader=[
+    "No","ID Panel","Nama Panel","Lokasi","Cos Phi (Min 0.87)","Status Cos Phi","Step Aktif (dari 12)"
+  ];
+  for(let s=1;s<=CAP_STEPS;s++){
+    capHeader.push("Step "+s+" R (A)","Step "+s+" S (A)","Step "+s+" T (A)");
+  }
+  const capRows=capPanels.map(function(p,i){
+    const r=rec(p);
+    const steps=normalizeCapSteps(r&&r.capSteps);
+    const cosphi=r?num(r.cosPhi):null;
+    const cosStatus=cosphi==null?"-":(cosphi<COS_PHI_MIN?"TEMUAN (<0.87)":"OK");
+    const row=[
+      i+1,p.id,p.nama,p.lokasi,
+      cosphi!=null?cosphi:"",
+      cosStatus,
+      r?activeStepCount(steps)+" / "+CAP_STEPS:"-"
+    ];
+    steps.forEach(function(st){
+      row.push(st.r!=null?st.r:"",st.s!=null?st.s:"",st.t!=null?st.t:"");
+    });
+    return row;
+  });
+
   const titleRows=[
-    ["CHECK LIST PANEL LISTRIK"],
-    ["PERIODE : GENERIK, SESUAI STANDAR WAKTU"],
+    ["CHECKLIST PANEL LISTRIK TR"],
+    ["PERIODE : "+(month===NJ?NJ:month+" "+year)],
     [""]
   ];
   const csvRows=[]
     .concat(titleRows,[headerMain],rowsMain)
-    .concat([[""],["DETAIL PERSONIL, KONFIRMASI, CATATAN & RIWAYAT PEMBATALAN"],headerDetail],rowsDetail);
+    .concat([[""],["DETAIL PERSONIL, KONFIRMASI, CATATAN & RIWAYAT PEMBATALAN"],headerDetail],rowsDetail)
+    .concat([[""],["DETAIL CAPACITOR BANK (COS PHI & 12 STEP ARUS R/S/T)"],capHeader],capRows.length?capRows:[["-","Tidak ada panel capacitor bank pada periode ini"]]);
   const lines=csvRows.map(function(row){return row.map(csvCell).join(",")}).join("\r\n");
   const blob=new Blob(["\uFEFF"+lines],{type:"text/csv;charset=utf-8;"});
   const filename="Checklist Panel TR "+(month===NJ?"Tanpa jadwal":month+" "+year)+".csv";
@@ -770,11 +859,13 @@ function analisa(list){
   }).filter(function(x){return x.c>0});
   const gx=ins.filter(function(p){const r=rec(p);return r.grounding!=null&&r.grounding>gLimit(p)});
   const tx=ins.filter(function(p){const r=rec(p);return r.thermo!=null&&r.thermo>=T_LIMIT});
-  if(!ic.length&&!gx.length&&!tx.length)out.push("Tidak ada item checklist yang belum OK dan tidak ada nilai ukur yang melewati batas.");
+  const cx=ins.filter(function(p){const r=rec(p);const cp=num(r.cosPhi);return isCapBank(p,r)&&cp!=null&&cp<COS_PHI_MIN});
+  if(!ic.length&&!gx.length&&!tx.length&&!cx.length)out.push("Tidak ada item checklist yang belum OK dan tidak ada nilai ukur yang melewati batas.");
   else{
     const bits=ic.map(function(x){return x.t.toLowerCase()+": "+x.c+" panel"});
     if(gx.length)bits.push("grounding melewati batas: "+gx.length+" panel");
     if(tx.length)bits.push("thermograph tidak kurang dari "+T_LIMIT+"°C: "+tx.length+" panel");
+    if(cx.length)bits.push("cos φ kurang dari "+COS_PHI_MIN.toFixed(2).replace(".",",")+": "+cx.length+" panel");
     out.push("Rincian temuan – "+bits.join("; ")+".");
   }
   const naLampu=ins.filter(function(p){return itemNA(rec(p),"lampu")}).length;
@@ -797,6 +888,11 @@ function analisa(list){
     const mx=tm.reduce(function(a,p){return rec(p).thermo>rec(a).thermo?p:a});
     out.push("Thermograph terukur pada "+tm.length+" panel, rata-rata "+avg.toFixed(1)+"°C, tertinggi "+rec(mx).thermo+"°C ("+mx.nama+", "+mx.lokasi+").");
   }
+  const capIns=ins.filter(function(p){return isCapBank(p,rec(p))&&num(rec(p).cosPhi)!=null});
+  if(capIns.length){
+    const avgCos=capIns.reduce(function(a,p){return a+num(rec(p).cosPhi)},0)/capIns.length;
+    out.push("Cos φ terukur pada "+capIns.length+" panel capacitor bank, rata-rata "+avgCos.toFixed(2)+" (batas minimal "+COS_PHI_MIN.toFixed(2).replace(".",",")+").");
+  }
   if(done-gm.length>0||done-tm.length>0)out.push("Catatan data: "+(done-gm.length)+" panel tidak diisi nilai grounding dan "+(done-tm.length)+" panel tidak diisi nilai thermograph; panel tersebut tidak dinilai pada parameter itu.");
   const act=[];
   if(temu.length)act.push("lakukan perbaikan dan verifikasi ulang pada panel temuan ("+temu.slice(0,8).map(function(p){return p.nama}).join(", ")+(temu.length>8?", dan "+(temu.length-8)+" lainnya":"")+")");
@@ -814,7 +910,7 @@ async function buildPdf(){
   const W=doc.internal.pageSize.getWidth(),M=10;
   const st=stats(list);const stamp=new Date().toLocaleString("id-ID",{dateStyle:"long",timeStyle:"short"});
   doc.setFont("helvetica","bold");doc.setFontSize(14);
-  doc.text("LAPORAN CHECK LIST PANEL DISTRIBUSI LISTRIK TEGANGAN RENDAH",M,14);
+  doc.text("LAPORAN CHECKLIST PANEL LISTRIK TEGANGAN RENDAH",M,14);
   doc.setFont("helvetica","normal");doc.setFontSize(10);
   doc.text("Bagian Teknik Farmasi - Sie WSE",M,20);
   doc.text("Periode: "+(month===NJ?NJ:month+" "+year)+"   |   Dicetak: "+stamp,M,25);
@@ -840,37 +936,75 @@ async function buildPdf(){
       columnStyles:{0:{cellWidth:9},1:{cellWidth:38},2:{cellWidth:55},3:{cellWidth:95},4:{cellWidth:"auto"}},margin:{left:M,right:M}});
   }
   doc.addPage();
-  doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("Hasil check list per panel - "+(month===NJ?NJ:month+" "+year),M,12);
+  doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("Hasil checklist per panel - "+(month===NJ?NJ:month+" "+year),M,12);
   const body=list.map(function(p,i){
     const r=rec(p);const s=statusOf(p);
+    const cap=isCapBank(p,r);
     const stLabel=s==="belum"?"Belum":s==="temuan"?"Temuan":isConfirmed(r)?"Terkonfirmasi\n"+fmtPerson(r.chiefBy,r.chiefNik):"Menunggu chief";
     const cNote=r&&r.catatan?r.catatan:"";
     const logTxt=r?fmtCancelLogs(r):"";
     const noteCol=cNote+(logTxt?(cNote?"\n":"")+"[Riwayat batal: "+logTxt+"]":"");
-    return[i+1,p.minggu||"-",p.nama+(p.c3?" (check list 3 bln)":""),p.lokasi,itemLabel(r,"kondisi"),itemLabel(r,"lampu"),itemLabel(r,"alat"),itemLabel(r,"breaker"),
-      r&&r.grounding!=null?String(r.grounding):"-",r&&r.thermo!=null?String(r.thermo):"-",
-      stLabel,
-      r?fmtPerson(r.petugas,r.nik)+"\n"+fmtTime(r.waktu):"-",noteCol];
+    const cosCol=cap?(r&&num(r.cosPhi)!=null?String(num(r.cosPhi)):"-"):"N/A";
+    return[
+      i+1,p.minggu||"-",p.nama+(cap?" (Cap. Bank)":""),p.lokasi,
+      itemLabel(r,"kondisi"),itemLabel(r,"lampu"),itemLabel(r,"alat"),itemLabel(r,"breaker"),
+      r&&r.grounding!=null?String(r.grounding):"-",r&&r.thermo!=null?String(r.thermo):"-",cosCol,
+      stLabel,r?fmtPerson(r.petugas,r.nik)+"\n"+fmtTime(r.waktu):"-",noteCol
+    ];
   });
   doc.autoTable({startY:15,
-    head:[["No","Mgg","Nama panel","Lokasi","Kondisi bersih & terkunci","Lampu indikator","Alat ukur","Breaker / kontaktor / bus bar","Grounding (ohm)","Thermo (°C)","Status / Konf. Chief","Petugas (NIK) / waktu","Catatan / Riwayat batal"]],
-    body:body,theme:"grid",styles:{fontSize:6.9,cellPadding:1.2,overflow:"linebreak",valign:"middle"},
-    headStyles:{fillColor:[40,70,110],halign:"center",fontSize:6.6},
-    columnStyles:{0:{cellWidth:8,halign:"center"},1:{cellWidth:9,halign:"center"},2:{cellWidth:30},3:{cellWidth:35},4:{cellWidth:16,halign:"center"},5:{cellWidth:15,halign:"center"},6:{cellWidth:13,halign:"center"},7:{cellWidth:19,halign:"center"},8:{cellWidth:15,halign:"center"},9:{cellWidth:13,halign:"center"},10:{cellWidth:24,halign:"center"},11:{cellWidth:32},12:{cellWidth:"auto"}},
+    head:[["No","Mgg","Nama panel","Lokasi","Kondisi bersih & terkunci","Lampu indikator","Alat ukur","Breaker / kontaktor / bus bar","Grounding (ohm)","Thermo (°C)","Cos φ","Status / Konf. Chief","Petugas (NIK) / waktu","Catatan / Riwayat batal"]],
+    body:body,theme:"grid",styles:{fontSize:6.7,cellPadding:1.15,overflow:"linebreak",valign:"middle"},
+    headStyles:{fillColor:[40,70,110],halign:"center",fontSize:6.4},
+    columnStyles:{0:{cellWidth:8,halign:"center"},1:{cellWidth:9,halign:"center"},2:{cellWidth:29},3:{cellWidth:32},4:{cellWidth:15,halign:"center"},5:{cellWidth:14,halign:"center"},6:{cellWidth:12,halign:"center"},7:{cellWidth:18,halign:"center"},8:{cellWidth:14,halign:"center"},9:{cellWidth:12,halign:"center"},10:{cellWidth:12,halign:"center"},11:{cellWidth:23,halign:"center"},12:{cellWidth:31},13:{cellWidth:"auto"}},
     margin:{left:M,right:M,top:12},
     didParseCell:function(d){
       if(d.section!=="body")return;
-      const s=body[d.row.index][10];
+      const s=body[d.row.index][11];
       if(s==="Temuan")d.cell.styles.fillColor=[251,225,221];
       if(s==="Menunggu chief")d.cell.styles.fillColor=[255,236,203];
       if(s==="Belum")d.cell.styles.textColor=[110,120,135];
       if(d.cell.raw==="Tidak")d.cell.styles.textColor=[165,37,26];
       if(d.cell.raw==="Tidak Ada")d.cell.styles.textColor=[90,104,121];
     }});
+
+  const capPanels=list.filter(function(p){return isCapBank(p,rec(p))});
+  if(capPanels.length){
+    doc.addPage();
+    doc.setFont("helvetica","bold");doc.setFontSize(11);
+    doc.text("Lampiran Detail Capacitor Bank (Cos φ & 12 Step Arus R/S/T) - "+(month===NJ?NJ:month+" "+year),M,12);
+    const capBody=capPanels.map(function(p,i){
+      const r=rec(p);
+      const steps=normalizeCapSteps(r&&r.capSteps);
+      const cosphi=r?num(r.cosPhi):null;
+      const row=[
+        i+1,
+        p.nama+"\n"+p.lokasi,
+        cosphi!=null?(cosphi+(cosphi<COS_PHI_MIN?" (!)":"" )):"-"
+      ];
+      for(let s=0;s<CAP_STEPS;s++){
+        row.push(fmtStepShort(steps[s]));
+      }
+      return row;
+    });
+    const capHead=["No","Panel / Lokasi","Cos φ"];
+    for(let s=1;s<=CAP_STEPS;s++)capHead.push("Step "+s);
+    doc.autoTable({
+      startY:15,
+      head:[capHead],
+      body:capBody,
+      theme:"grid",
+      styles:{fontSize:6.3,cellPadding:1.1,overflow:"linebreak",valign:"middle"},
+      headStyles:{fillColor:[32,88,118],halign:"center",fontSize:6.2},
+      columnStyles:{0:{cellWidth:8,halign:"center"},1:{cellWidth:34},2:{cellWidth:16,halign:"center"}},
+      margin:{left:M,right:M,top:12}
+    });
+  }
+
   const pages=doc.internal.getNumberOfPages();
   for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(110);
     doc.text("Halaman "+i+" dari "+pages,W-M,doc.internal.pageSize.getHeight()-5,{align:"right"});
-    doc.text("Check list panel TR - "+(month===NJ?NJ:month+" "+year),M,doc.internal.pageSize.getHeight()-5);}
+    doc.text("Checklist panel TR - "+(month===NJ?NJ:month+" "+year),M,doc.internal.pageSize.getHeight()-5);}
   return doc.output("blob");
 }
 async function cetakPdf(){
@@ -1066,22 +1200,31 @@ function openUsersModal(){
 function openAddPanelModal(){
   if(!isAdmin()){toast("Hanya Admin yang dapat menambah panel.");return}
   const err=el("div",{class:"err",role:"alert"});
-  const ni=el("input",{type:"text",placeholder:"Contoh: SDP-BARU-01"});
+  const ni=el("input",{type:"text",placeholder:"Contoh: P CAPASITOR TIMUR"});
   const li=el("input",{type:"text",placeholder:"Contoh: Ruang utility lt 1"});
+  const ti=el("select",{},
+    el("option",{value:"distribusi"},"Panel Distribusi"),
+    el("option",{value:"capacitor"},"Panel Capacitor Bank (Cos φ & 12 Step)")
+  );
   const mi=el("select",{},MONTHS.concat([NJ]).map(function(m){const o=el("option",{value:m},m);if(m===month)o.selected=true;return o}));
   const wi=el("select",{},[""].concat(WEEKS).map(function(w){return el("option",{value:w},w?"Minggu "+w:"Tanpa minggu")}));
   const c3i=el("input",{type:"checkbox"});
+
+  ni.addEventListener("input",function(){
+    if(/capasitor|capacitor/i.test(ni.value))ti.value="capacitor";
+  });
 
   async function savePanel(){
     err.textContent="";
     const nama=ni.value.trim();
     const lokasi=li.value.trim();
+    const pType=ti.value;
     const bln=mi.value;
     const mgg=bln===NJ?"":wi.value;
     if(!nama||!lokasi){err.textContent="Nama panel dan lokasi wajib diisi.";return}
     const id="adm-"+Date.now().toString(36);
     panelCfg.added=panelCfg.added||[];
-    panelCfg.added.push({id:id,nama:nama,lokasi:lokasi,bulan:bln,minggu:mgg,c3:c3i.checked});
+    panelCfg.added.push({id:id,nama:nama,lokasi:lokasi,bulan:bln,minggu:mgg,c3:c3i.checked||pType==="capacitor",panelType:pType});
     lsSet(LS_PANEL_CFG,panelCfg);
     rebuildPanels();
     await syncConfigRemote();
@@ -1093,11 +1236,12 @@ function openAddPanelModal(){
     el("div",{class:"sub"},"Menambahkan panel baru ke daftar inspeksi"),
     el("div",{class:"fld"},el("label",null,"Nama panel"),ni),
     el("div",{class:"fld"},el("label",null,"Lokasi"),li),
+    el("div",{class:"fld"},el("label",null,"Jenis panel"),ti),
     el("div",{class:"two"},
       el("div",{class:"fld"},el("label",null,"Bulan"),mi),
       el("div",{class:"fld"},el("label",null,"Minggu"),wi)
     ),
-    el("label",{class:"chk"},c3i,el("span",null,"Tandai sebagai check list tiap 3 bulan")),
+    el("label",{class:"chk"},c3i,el("span",null,"Tandai sebagai checklist tiap 3 bulan")),
     err,
     el("div",{class:"acts"},
       el("button",{class:"btn pri",type:"button",onclick:savePanel},"Simpan panel"),
@@ -1119,7 +1263,7 @@ function openModal(p){
   const displayPetugas=allowFill?loginName:(r?r.petugas||"-":"-");
   const displayNik=allowFill?loginNik:(r?r.nik||"-":"-");
 
-  const v={kondisi:false,lampu:false,lampu_na:false,alat:false,alat_na:false,breaker:false,grounding:"",thermo:"",catatan:""};
+  const v={kondisi:false,lampu:false,lampu_na:false,alat:false,alat_na:false,breaker:false,grounding:"",thermo:"",cosPhi:"",catatan:""};
   if(r){
     ITEMS.forEach(function(it){
       const k=it[0];
@@ -1128,22 +1272,63 @@ function openModal(p){
     });
     v.grounding=r.grounding==null?"":String(r.grounding);
     v.thermo=r.thermo==null?"":String(r.thermo);
+    v.cosPhi=r.cosPhi==null?"":String(r.cosPhi);
     v.catatan=r.catatan||"";
   }
+  const initSteps=normalizeCapSteps(r&&r.capSteps);
 
   const err=el("div",{class:"err",role:"alert"});
   const find=el("div",{class:"find",hidden:true});
-  const gh=el("div",{class:"hint"}),th=el("div",{class:"hint"});
+  const gh=el("div",{class:"hint"}),th=el("div",{class:"hint"}),ch=el("div",{class:"hint"});
   const boxes={};const naBoxes={};const rows={};const naRows={};const rowWraps={};
   const gi=el("input",{type:"text",inputmode:"decimal",id:"f-g",placeholder:"mis. 1.8",autocomplete:"off",disabled:!allowFill});
   const ti=el("input",{type:"text",inputmode:"decimal",id:"f-t",placeholder:"mis. 45",autocomplete:"off",disabled:!allowFill});
+  const cpi=el("input",{type:"text",inputmode:"decimal",id:"f-cos",placeholder:"mis. 0.95",autocomplete:"off",disabled:!allowFill});
+  const typeSel=el("select",{id:"f-type",disabled:!allowFill},
+    el("option",{value:"distribusi"},"Panel Distribusi (checklist standar)"),
+    el("option",{value:"capacitor"},"Panel Capacitor Bank (standar + Cos φ & 12 step)")
+  );
+  typeSel.value=getPanelType(p,r);
+
   const pi=el("input",{type:"text",id:"f-p",readonly:true,tabindex:"-1"});
   const ni=el("input",{type:"text",id:"f-nik",readonly:true,tabindex:"-1"});
   const ci=el("textarea",{id:"f-c",rows:"3",placeholder:"Opsional: kondisi, tindak lanjut, dll.",disabled:!allowFill});
-  gi.value=v.grounding;ti.value=v.thermo;pi.value=displayPetugas;ni.value=displayNik;ci.value=v.catatan;
+  gi.value=v.grounding;ti.value=v.thermo;cpi.value=v.cosPhi;pi.value=displayPetugas;ni.value=displayNik;ci.value=v.catatan;
+
+  const stepInputs=[];
+  const capCards=initSteps.map(function(st,idx){
+    const ir=el("input",{type:"text",inputmode:"decimal",placeholder:"R",autocomplete:"off",disabled:!allowFill});
+    const is=el("input",{type:"text",inputmode:"decimal",placeholder:"S",autocomplete:"off",disabled:!allowFill});
+    const it=el("input",{type:"text",inputmode:"decimal",placeholder:"T",autocomplete:"off",disabled:!allowFill});
+    if(st.r!=null)ir.value=String(st.r);
+    if(st.s!=null)is.value=String(st.s);
+    if(st.t!=null)it.value=String(st.t);
+    stepInputs.push({step:idx+1,r:ir,s:is,t:it});
+    const rstBtn=el("button",{type:"button",class:"step-rst",disabled:!allowFill,onclick:function(){
+      ir.value="";is.value="";it.value="";refresh();
+    }},"Kosongkan");
+    return el("div",{class:"step-card"},
+      el("div",{class:"step-hd"},el("span",null,"Step "+(idx+1)),rstBtn),
+      el("div",{class:"rst-row"},ir,is,it)
+    );
+  });
+
+  const capBox=el("div",{class:"capbox"},
+    el("h4",null,"Parameter Capacitor Bank"),
+    el("div",{class:"hint",style:"color:var(--mute);font-size:.83rem;margin-bottom:8px"},"Cos φ minimal 0,87 (kurang dari 0,87 = temuan). 12 step arus tidak wajib diisi semua bila ada step yang OFF/tidak aktif."),
+    el("div",{class:"fld",style:"margin-top:4px"},el("label",{for:"f-cos"},"Nilai Cos φ (minimal 0,87)"),cpi,ch),
+    el("div",{class:"cap-grid"},capCards)
+  );
+
+  function readSteps(){
+    return stepInputs.map(function(x){
+      return{step:x.step,r:num(x.r.value),s:num(x.s.value),t:num(x.t.value)};
+    });
+  }
 
   function cur(){
     return{
+      panelType:typeSel.value,
       kondisi:boxes.kondisi.checked,
       lampu:boxes.lampu.checked,
       lampu_na:!!(naBoxes.lampu&&naBoxes.lampu.checked),
@@ -1151,11 +1336,16 @@ function openModal(p){
       alat_na:!!(naBoxes.alat&&naBoxes.alat.checked),
       breaker:boxes.breaker.checked,
       grounding:num(gi.value),
-      thermo:num(ti.value)
+      thermo:num(ti.value),
+      cosPhi:num(cpi.value),
+      capSteps:readSteps()
     };
   }
   function refresh(){
     const c=cur();
+    const isCap=c.panelType==="capacitor";
+    capBox.hidden=!isCap;
+
     ITEMS.forEach(function(it){
       const k=it[0];
       rows[k].classList.toggle("on",boxes[k].checked);
@@ -1170,10 +1360,19 @@ function openModal(p){
     else if(c.grounding==null){gh.textContent="Isi angka, contoh 1.8";gh.className="hint bad"}
     else if(c.grounding>gl){gh.textContent="Melebihi batas "+gl+" ohm: tercatat sebagai temuan";gh.className="hint bad"}
     else{gh.textContent="Sesuai batas (maks "+gl+" ohm)";gh.className="hint ok"}
+
     if(ti.value.trim()===""){th.textContent="Harus kurang dari "+T_LIMIT+"ºC. Kosongkan jika tidak diukur.";th.className="hint"}
     else if(c.thermo==null){th.textContent="Isi angka, contoh 45";th.className="hint bad"}
     else if(c.thermo>=T_LIMIT){th.textContent="Tidak kurang dari "+T_LIMIT+"ºC: tercatat sebagai temuan";th.className="hint bad"}
     else{th.textContent="Sesuai batas (kurang dari "+T_LIMIT+"ºC)";th.className="hint ok"}
+
+    if(isCap){
+      if(cpi.value.trim()===""){ch.textContent="Minimal 0,87. Kosongkan jika belum diukur.";ch.className="hint"}
+      else if(c.cosPhi==null){ch.textContent="Isi angka, contoh 0.95 atau 0,95";ch.className="hint bad"}
+      else if(c.cosPhi<COS_PHI_MIN){ch.textContent="Kurang dari 0,87: tercatat sebagai temuan";ch.className="hint bad"}
+      else{ch.textContent="Sesuai batas minimal 0,87";ch.className="hint ok"}
+    }
+
     const f=findings(p,c);
     find.hidden=!f.length;find.textContent=f.length?"Akan tercatat sebagai temuan: "+f.length+" item belum sesuai":"";
   }
@@ -1203,7 +1402,13 @@ function openModal(p){
       rowWraps[k]=rows[k];
     }
   });
-  gi.addEventListener("input",refresh);ti.addEventListener("input",refresh);
+  typeSel.addEventListener("change",refresh);
+  gi.addEventListener("input",refresh);ti.addEventListener("input",refresh);cpi.addEventListener("input",refresh);
+  stepInputs.forEach(function(x){
+    x.r.addEventListener("input",refresh);
+    x.s.addEventListener("input",refresh);
+    x.t.addEventListener("input",refresh);
+  });
 
   const saveBtn=el("button",{class:"btn pri",type:"button"},"Simpan inspeksi");
   saveBtn.disabled=!allowFill;
@@ -1213,17 +1418,29 @@ function openModal(p){
     const c=cur();
     if(gi.value.trim()!==""&&c.grounding==null){err.textContent="Nilai grounding harus berupa angka.";gi.focus();return}
     if(ti.value.trim()!==""&&c.thermo==null){err.textContent="Nilai thermograph harus berupa angka.";ti.focus();return}
+    if(c.panelType==="capacitor"){
+      if(cpi.value.trim()!==""&&c.cosPhi==null){err.textContent="Nilai Cos φ harus berupa angka.";cpi.focus();return}
+      for(let i=0;i<stepInputs.length;i++){
+        const si=stepInputs[i];
+        if(si.r.value.trim()!==""&&num(si.r.value)==null){err.textContent="Step "+(i+1)+" fasa R harus berupa angka.";si.r.focus();return}
+        if(si.s.value.trim()!==""&&num(si.s.value)==null){err.textContent="Step "+(i+1)+" fasa S harus berupa angka.";si.s.focus();return}
+        if(si.t.value.trim()!==""&&num(si.t.value)==null){err.textContent="Step "+(i+1)+" fasa T harus berupa angka.";si.t.focus();return}
+      }
+    }
     const who=session.name||session.username;
     const whoNik=session.nik||"";
     const key=year+"_"+p.id;
     const prevLogs=getCancelLogs(r);
     const obj={
       tahun:year,panel:p.id,nama:p.nama,lokasi:p.lokasi,bulan:p.bulan,minggu:p.minggu,
+      panelType:c.panelType,
       kondisi:c.kondisi,
       lampu:c.lampu_na?false:c.lampu,lampu_na:c.lampu_na,
       alat:c.alat_na?false:c.alat,alat_na:c.alat_na,
       breaker:c.breaker,
       grounding:c.grounding,thermo:c.thermo,
+      cosPhi:c.panelType==="capacitor"?c.cosPhi:null,
+      capSteps:c.panelType==="capacitor"?c.capSteps:[],
       petugas:who,nik:whoNik,petugasUser:session.username,petugasRole:session.role,
       catatan:ci.value.trim(),waktu:new Date().toISOString(),
       chiefConfirmed:false,chiefBy:"",chiefUser:"",chiefRole:"",chiefNik:"",chiefAt:"",
@@ -1403,12 +1620,14 @@ function openModal(p){
     r?el("div",{class:"last"},"Terakhir disimpan "+fmtTime(r.waktu)+" oleh "+fmtPerson(r.petugas,r.nik)):null,
     !role?el("div",{class:"banner bad"},"Anda belum masuk. Klik \"Masuk akun\" (Teknisi, Chief, atau Admin) untuk mengisi atau mengonfirmasi checklist."):null,
     chiefBox,
+    el("div",{class:"fld",style:"margin-top:4px"},el("label",{for:"f-type"},"Jenis panel"),typeSel),
     okAll,
     el("div",{style:"height:8px"}),
     ITEMS.map(function(it){return rowWraps[it[0]]}),
     el("div",{class:"two"},
       el("div",{class:"fld"},el("label",{for:"f-g"},"Grounding (ohm)"),gi,gh),
       el("div",{class:"fld"},el("label",{for:"f-t"},"Thermograph (ºC)"),ti,th)),
+    capBox,
     find,
     el("div",{class:"two"},
       el("div",{class:"fld"},el("label",{for:"f-p"},"Nama petugas (otomatis)"),pi),
